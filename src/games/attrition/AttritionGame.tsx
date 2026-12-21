@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { recordAttrition } from '../../state/record';
+import { getLearnerSlot } from '../../state/learners';
 import { GameShell, type Stage } from '../../components/GameShell';
 import { PredictGate } from '../../components/PredictGate';
 import { metaById } from '../meta';
@@ -27,7 +28,7 @@ export default function AttritionGame() {
   const [g, setG] = useState(4);
   const [round, setRound] = useState<AttRound | null>(null);
   useEffect(() => {
-    if (round) recordAttrition(round);
+    if (round) recordAttrition(round, getLearnerSlot('attrition').opponent === 'learner');
   }, [round]);
   const st: AttState = { escalating, setEscalating, g, setG, round, setRound };
   const stages: Stage[] = [

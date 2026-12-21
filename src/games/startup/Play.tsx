@@ -10,9 +10,9 @@ import { MARKETS, STARTUP, drawDemand, founderEnters, incumbentChoice, leafPayof
 import { startupScore } from '../../state/record';
 import { MindPanel } from '../../components/MindPanel';
 import { OpponentToggle } from '../../components/OpponentToggle';
-import { newSeeds, streams, type Stream } from '../../engine/learn/common';
+import { newSeeds, streams, type Seeds, type Stream } from '../../engine/learn/common';
 import { fightEstimate, startLearner, type StartAction, type StartBelief } from '../../engine/learn/startup';
-import { clearTrail, getLearnerSlot, saveBelief, setOpponent, useLearnerSlot, wipeBelief } from '../../state/learners';
+import { clearTrail, getLearnerSlot, saveBelief, setOpponent, setSeeds, useLearnerSlot, wipeBelief } from '../../state/learners';
 import type { Market, StartupRole, StartupState } from './StartupGame';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -25,7 +25,6 @@ export function StartupPlay({ st }: { st: StartupState }) {
   const [entered, setEntered] = useState(false);
   const [demand, setDemand] = useState<Demand>('High');
   const over = st.markets.length >= MARKETS;
-  const score = startupScore(st.role, st.markets, st.p, st.credible);
   const marketNo = Math.min(st.markets.length + (phase === 'done' ? 0 : 1), MARKETS);
   const last = st.markets[st.markets.length - 1];
 
@@ -44,8 +43,11 @@ export function StartupPlay({ st }: { st: StartupState }) {
   const slot = useLearnerSlot('startup');
   const learner = slot.opponent === 'learner' && st.role === 'incumbent';
   const ctx = { p: st.p };
+  const seedNow = learner ? slot.seeds?.world : undefined;
+  const score = startupScore(st.role, st.markets, st.p, st.credible, seedNow);
   const belief = (st.markets.length ? (slot.belief as StartBelief | undefined) : undefined) ?? startLearner.prior(ctx);
-  const rng = useRef<{ world: Stream; mind: Stream }>(streams(newSeeds()));
+  const seeds = useRef<Seeds>(newSeeds());
+  const rng = useRef<{ world: Stream; mind: Stream }>(streams(seeds.current));
   const [planned, setPlanned] = useState<{ action: StartAction; why: string } | null>(null);
   const [lastWhy, setLastWhy] = useState<string | null>(null);
   useEffect(() => {
@@ -64,7 +66,10 @@ export function StartupPlay({ st }: { st: StartupState }) {
     setPhase('done');
   };
   const startMarket = (enter: boolean) => {
-    if (learner && !st.markets.length) clearTrail('startup', fightEstimate(belief));
+    if (learner && !st.markets.length) {
+      clearTrail('startup', fightEstimate(belief));
+      setSeeds('startup', seeds.current);
+    }
     setEntered(enter);
     setDemand(drawDemand(st.p, learner ? rng.current.world.next : undefined));
     setPhase('flip');
@@ -75,7 +80,8 @@ export function StartupPlay({ st }: { st: StartupState }) {
   };
   const newSeries = () => {
     st.resetMarkets();
-    rng.current = streams(newSeeds());
+    seeds.current = newSeeds();
+    rng.current = streams(seeds.current);
     setPlanned(null);
     setLastWhy(null);
     setPhase('decide');
@@ -132,7 +138,7 @@ export function StartupPlay({ st }: { st: StartupState }) {
           <div className="mt-2 text-lg text-ink-3">High demand {pct(st.p)}</div>
         </div>
         <div>
-          <div className="font-pixel text-xs text-gold">NASH ON SAME MARKETS</div>
+          <div className="font-pixel text-xs text-gold">{learner ? 'NASH VS SAME FOUNDER' : 'NASH ON SAME MARKETS'}</div>
           <div className="font-mono text-6xl leading-none text-gold">{score.nash}</div>
         </div>
       </Panel>
@@ -235,7 +241,9 @@ function Outcome({ st, m, over, onNext, onNew }: { st: StartupState; m: Market; 
   const ceoMood = !m.entered ? 'smug' : fight ? 'grim' : 'sad';
   const word = !m.entered ? 'STAYED OUT' : fight ? 'PRICE WAR!' : 'WELCOME!';
   const best = incumbentChoice(m.demand, st.credible);
-  const score = startupScore(st.role, st.markets, st.p, st.credible);
+  const ls = getLearnerSlot('startup');
+  const vsLearner = st.role === 'incumbent' && ls.opponent === 'learner';
+  const score = startupScore(st.role, st.markets, st.p, st.credible, vsLearner ? ls.seeds?.world : undefined);
   const line = !m.entered
     ? `No entry. The market would have been ${m.demand}.`
     : st.role === 'incumbent'
@@ -268,7 +276,9 @@ function Outcome({ st, m, over, onNext, onNew }: { st: StartupState; m: Market; 
         <Panel tone={score.score > score.nash ? 'gold' : 'night'} className="grid place-items-center gap-3 p-6 text-center">
           <ActionWord text={score.score > score.nash ? 'BEAT NASH!' : score.score === score.nash ? 'MATCHED NASH' : 'NASH WINS'} size={28} />
           <p className="text-2xl font-bold">
-            {MARKETS} markets: class {score.score}, equilibrium play {score.nash} on the same markets.
+            {vsLearner
+              ? `${MARKETS} markets: class ${score.score}. The textbook incumbent would have earned ${score.nash} against a fresh copy of the same founder, on the same markets.`
+              : `${MARKETS} markets: class ${score.score}, equilibrium play ${score.nash} on the same markets.`}
           </p>
         </Panel>
       )}

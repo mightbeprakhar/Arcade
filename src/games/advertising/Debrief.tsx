@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { RecordedVersus } from '../../components/RecordedVersus';
+import { LearnerDebrief } from '../../components/LearnerDebrief';
 import { SectionTitle, Takeaways } from '../../components/ui';
 import { grimDeltaThreshold } from '../../engine/advertising';
 import type { AdState } from './AdvertisingGame';
@@ -9,6 +10,7 @@ export function AdDebrief({ accent }: { st: AdState; accent: string }) {
     <div>
       <SectionTitle kicker="Debrief" title="Humans vs Nash: the coffee wars" color={accent} />
       <RecordedVersus game="advertising" />
+      <LearnerDebrief game="advertising" />
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Takeaways
           color={accent}

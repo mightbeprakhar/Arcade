@@ -11,9 +11,9 @@ import { ultimatumBank, type UltRound } from '../../state/record';
 import type { UltMode, UltState } from './UltimatumGame';
 import { MindPanel } from '../../components/MindPanel';
 import { OpponentToggle } from '../../components/OpponentToggle';
-import { newSeeds, stream, type Stream } from '../../engine/learn/common';
+import { newSeeds, stream, type Seeds, type Stream } from '../../engine/learn/common';
 import { bestGuess, ultLearner, type UltBelief } from '../../engine/learn/ultimatum';
-import { clearTrail, getLearnerSlot, saveBelief, setOpponent, useLearnerSlot, wipeBelief } from '../../state/learners';
+import { clearTrail, getLearnerSlot, saveBelief, setOpponent, setSeeds, useLearnerSlot, wipeBelief } from '../../state/learners';
 
 const r = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const k = (n: number) => `${n / 1000}k`;
@@ -23,14 +23,14 @@ export function UltPlay({ st }: { st: UltState }) {
   const [phase, setPhase] = useState<'vote' | 'thinking' | 'done'>(st.rounds.length ? 'done' : 'vote');
   const [pending, setPending] = useState<UltRound | null>(null);
   const seriesOver = st.rounds.length >= ULT_ROUNDS;
-  const bank = ultimatumBank(st.rounds);
-
   // The Learner: in Round B only, one regular proposer comes back for all 5 rounds (Textbook = strangers, as before).
   const slot = useLearnerSlot('ultimatum');
   const learner = slot.opponent === 'learner' && st.mode === 'responder';
+  const bank = ultimatumBank(st.rounds, learner ? slot.seeds?.mind : undefined);
   // Each 5-round series starts from its prior: a new series is a new class to size up.
   const belief = (st.rounds.length ? (slot.belief as UltBelief | undefined) : undefined) ?? ultLearner.prior({});
-  const mind = useRef<Stream>(stream(newSeeds().mind));
+  const seeds = useRef<Seeds>(newSeeds());
+  const mind = useRef<Stream>(stream(seeds.current.mind));
   const [planned, setPlanned] = useState<{ action: number; why: string } | null>(null);
   const [lastWhy, setLastWhy] = useState<string | null>(null);
   useEffect(() => {
@@ -62,7 +62,10 @@ export function UltPlay({ st }: { st: UltState }) {
       const alphaIdx = ALPHA_TYPES.indexOf(type);
       setPending({ mode: 'proposer', offer: vote, alphaIdx, accepted: aiResponderAccepts(vote, type.alpha) });
     } else {
-      if (learner && !st.rounds.length) clearTrail('ultimatum', bestGuess(belief).min);
+      if (learner && !st.rounds.length) {
+        clearTrail('ultimatum', bestGuess(belief).min);
+        setSeeds('ultimatum', seeds.current);
+      }
       const offer = learner ? (planned ?? ultLearner.act(belief, {}, mind.current.next)).action : drawHumanOffer();
       setPending({ mode: 'responder', min: vote, offer, accepted: offer >= vote });
     }
@@ -79,7 +82,8 @@ export function UltPlay({ st }: { st: UltState }) {
   /** Start a fresh 5-round series (optionally switching role). */
   const again = () => {
     st.resetRounds();
-    mind.current = stream(newSeeds().mind);
+    seeds.current = newSeeds();
+    mind.current = stream(seeds.current.mind);
     setLastWhy(null);
     nextStranger();
   };
@@ -136,7 +140,7 @@ export function UltPlay({ st }: { st: UltState }) {
           </div>
         </div>
         <div>
-          <div className="font-pixel text-xs text-gold">{learner ? 'NASH ON SAME OFFERS' : 'NASH ON SAME STRANGERS'}</div>
+          <div className="font-pixel text-xs text-gold">{learner ? 'NASH VS SAME PROPOSER' : 'NASH ON SAME STRANGERS'}</div>
           <div className="font-mono text-5xl leading-none text-gold">{r(bank.nash)}</div>
         </div>
       </Panel>
@@ -220,7 +224,7 @@ function Thinking({ round }: { round: UltRound }) {
 /** The two ending screens from the spec: "Accepted" or "Zero payout". */
 function Ending({ st, learner, over, onNext, onAgain, onRoundB }: { st: UltState; learner: boolean; over: boolean; onNext: () => void; onAgain: () => void; onRoundB: () => void }) {
   const rd = st.rounds[st.rounds.length - 1];
-  const bank = ultimatumBank(st.rounds);
+  const bank = ultimatumBank(st.rounds, learner ? getLearnerSlot('ultimatum').seeds?.mind : undefined);
   const [pp, rr] = outcome(rd.offer, rd.accepted);
   const P = face(rd.accepted ? 'happy' : 'shocked', C.brown, C.skin, C.blueD, 'short');
   const R = face(rd.accepted ? 'smug' : 'grim', C.K, C.skin2, C.redD, 'long');
@@ -263,7 +267,7 @@ function Ending({ st, learner, over, onNext, onAgain, onRoundB }: { st: UltState
           <ActionWord text={bank.bank > bank.nash ? 'BEAT NASH!' : 'NASH WINS'} size={30} />
           <p className="text-2xl font-bold">
             {learner
-              ? `After ${ULT_ROUNDS} rounds with the same proposer the class banked ${r(bank.bank)}. The equilibrium Responder would have banked ${r(bank.nash)} from the same offers.`
+              ? `After ${ULT_ROUNDS} rounds with the same proposer the class banked ${r(bank.bank)}. The equilibrium Responder (accept anything above ₹0) would have banked ${r(bank.nash)} against a fresh copy of the same proposer.`
               : `After ${ULT_ROUNDS} strangers the class banked ${r(bank.bank)}. The equilibrium ${rd.mode === 'proposer' ? 'Proposer' : 'Responder'} would have banked ${r(bank.nash)} against the same people.`}
           </p>
         </Panel>

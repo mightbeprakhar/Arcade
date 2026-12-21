@@ -1,6 +1,6 @@
 import { OFFERS, PIE } from '../ultimatum';
 import type { Rng } from '../random';
-import { normalize, sampleFrom, type Description, type Learner } from './common';
+import { normalize, sampleFrom, stream, type Description, type Learner } from './common';
 
 /*
  * Ultimatum, Responder mode: one regular proposer comes back for all 5 rounds and learns the
@@ -89,4 +89,9 @@ export function playSeries(min: number, mind: Rng, rounds = 5) {
     b = ultLearner.update(b, { offer, accepted }, {});
   }
   return { bank, offers, belief: b, proposerBank: offers.reduce((s, x) => s + (x >= min ? PIE - x : 0), 0) };
+}
+
+/** Learner-mode benchmark: the textbook responder (accept anything above ₹0) against a fresh proposer with the same `mind` seed. */
+export function textbookResponderVsLearner(mindSeed: number, rounds: number): number {
+  return playSeries(OFFERS[1], stream(mindSeed).next, rounds).bank;
 }

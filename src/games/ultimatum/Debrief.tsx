@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { RecordedVersus } from '../../components/RecordedVersus';
+import { LearnerDebrief } from '../../components/LearnerDebrief';
 import { Notes, SectionTitle, Takeaways } from '../../components/ui';
 import { PIE, STEP } from '../../engine/ultimatum';
 import type { UltState } from './UltimatumGame';
@@ -11,6 +12,7 @@ export function UltDebrief({}: { st: UltState }) {
     <div>
       <SectionTitle kicker="DEBRIEF" title="Humans vs Nash: the split" />
       <RecordedVersus game="ultimatum" />
+      <LearnerDebrief game="ultimatum" />
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Takeaways
           items={[

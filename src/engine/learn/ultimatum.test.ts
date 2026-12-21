@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OFFERS } from '../ultimatum';
 import { mulberry32 } from '../random';
-import { bestGuess, MIN_PRIOR, playSeries, ultLearner as L } from './ultimatum';
+import { bestGuess, MIN_PRIOR, playSeries, textbookResponderVsLearner, ultLearner as L } from './ultimatum';
 
 const mass = (post: number[], keep: (m: number) => boolean) => OFFERS.reduce((s, m, i) => s + (keep(m) ? post[i] : 0), 0);
 
@@ -56,5 +56,15 @@ describe('Ultimatum learner (censored Bayes, Thompson sampling)', () => {
     const d = L.describe(b, {});
     expect(d.bars).toHaveLength(11);
     expect(d.headline).toMatch(new RegExp(`₹${bestGuess(b).min.toLocaleString('en-IN')}`));
+  });
+});
+
+describe('Learner-mode benchmark', () => {
+  it('replays the textbook Responder (accept anything above ₹0) against a fresh proposer with the same seed', () => {
+    for (const seed of [1, 2, 3]) {
+      const expected = playSeries(OFFERS[1], mulberry32(seed), 5).bank;
+      expect(textbookResponderVsLearner(seed, 5)).toBe(expected);
+    }
+    expect(textbookResponderVsLearner(7, 3)).toBe(playSeries(OFFERS[1], mulberry32(7), 3).bank);
   });
 });

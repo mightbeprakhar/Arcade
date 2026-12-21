@@ -133,6 +133,7 @@ export default function Results() {
                   <div className="font-pixel text-xs text-gold">GAME {g.number}</div>
                   <div className="font-display text-3xl font-bold">{g.title}</div>
                   <div className="text-lg text-teal">{g.concept}</div>
+                  {r.note && <span className="chip mt-2 text-gold">{r.note}</span>}
                 </div>
                 <div className="space-y-3">
                   <div>

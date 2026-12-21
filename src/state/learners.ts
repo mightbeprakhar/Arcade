@@ -1,3 +1,4 @@
+import type { Seeds } from '../engine/learn/common';
 import { useSyncExternalStore } from 'react';
 import { readJSON, writeJSON } from './storage';
 import type { GameId } from './results';
@@ -19,6 +20,8 @@ export type LearnerSlot = {
   trail?: number[];
   /** True once the class has finished a round against the Learner this session (shows the debrief card). */
   played?: boolean;
+  /** The two seeds of the current series, so the Nash benchmark can replay it against a fresh Learner. */
+  seeds?: Seeds;
 };
 
 type Store = { slots: Partial<Record<GameId, LearnerSlot>>; showNext: boolean };
@@ -60,6 +63,11 @@ export function saveBelief(id: GameId, belief: unknown, trailValue?: number) {
 /** Start a fresh How it learned chart (a new series) without forgetting the belief. */
 export function clearTrail(id: GameId, start?: number) {
   patch(id, { trail: start === undefined ? [] : [start] });
+}
+
+/** Remember the seeds of a new series (for the benchmark replay). */
+export function setSeeds(id: GameId, seeds: Seeds) {
+  patch(id, { seeds });
 }
 
 /** Wipe its memory: back to the prior. The opponent choice is kept. */

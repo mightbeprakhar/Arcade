@@ -190,3 +190,9 @@ export function learnerVsLibrary(seed = 2026): LibraryRow[] {
   });
 }
 
+
+/** Learner-mode benchmark: what Always Ad (the finite-horizon SPNE) earns in the first `weeks` weeks against a fresh Learner. */
+export function alwaysAdVsLearner(weeks: number, world: Rng = () => 0.5): number {
+  const season = playSeason(() => 'A', world);
+  return season.weeks.slice(0, weeks).reduce((s, w) => s + payoffs(w.classMove, w.aiMove)[0], 0);
+}

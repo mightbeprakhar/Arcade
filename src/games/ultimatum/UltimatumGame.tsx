@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
 import { recordUltimatum, type UltRound } from '../../state/record';
+import { getLearnerSlot } from '../../state/learners';
+
+/** The Round B series' mind seed when the class is playing the Learner (else undefined). */
+export function ultLearnerSeed(): number | undefined {
+  const s = getLearnerSlot('ultimatum');
+  return s.opponent === 'learner' ? s.seeds?.mind : undefined;
+}
 import { PredictGate } from '../../components/PredictGate';
 import { GameShell, type Stage } from '../../components/GameShell';
 import { metaById } from '../meta';
@@ -29,7 +36,7 @@ export default function UltimatumGame() {
   const [parts, setParts] = useState<Record<UltMode, UltRound[]>>({ proposer: [], responder: [] });
   // Record after every round so Humans vs Nash always shows both parts' banks so far.
   useEffect(() => {
-    recordUltimatum(parts.proposer, parts.responder);
+    recordUltimatum(parts.proposer, parts.responder, ultLearnerSeed());
   }, [parts]);
   const st: UltState = {
     mode,

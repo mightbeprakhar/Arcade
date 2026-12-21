@@ -4,6 +4,7 @@ import { PredictGate } from '../../components/PredictGate';
 import { metaById } from '../meta';
 import { solveChicken, type Move } from '../../engine/chicken';
 import { recordChickenRoom, recordChickenSeries, type ChickenRound } from '../../state/record';
+import { getLearnerSlot } from '../../state/learners';
 import { ChickenStory } from './Story';
 import { ChickenPlay } from './Play';
 import { ChickenSolve } from './Solve';
@@ -38,7 +39,7 @@ export default function ChickenGame() {
 
   // Record for Humans vs Nash after every finished round.
   useEffect(() => {
-    if (rounds.length) recordChickenSeries(sol, rounds, asymmetric);
+    if (rounds.length) recordChickenSeries(sol, rounds, asymmetric, getLearnerSlot('chicken').opponent === 'learner');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rounds.length]);
   useEffect(() => {

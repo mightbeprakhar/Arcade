@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../random';
-import { breakEvenFight, entryValue, fightEstimate, playMarkets, startLearner, type StartBelief } from './startup';
+import { breakEvenFight, entryValue, fightEstimate, playMarkets, startLearner, textbookIncumbentVsLearner, type StartBelief } from './startup';
+import { drawDemand, incumbentChoice, incumbentPayoff, leafPayoff } from '../startup';
 
 const ctx = { p: 0.6 };
 const fight = (b: StartBelief) => startLearner.update(b, { entered: true, action: 'Fight' }, ctx);
@@ -47,5 +48,23 @@ describe('Startup founder learner', () => {
   it('keeps its belief through a JSON round-trip', () => {
     const b = fight(startLearner.prior(ctx));
     expect(JSON.parse(JSON.stringify(b))).toEqual(b);
+  });
+});
+
+describe('Learner-mode benchmark', () => {
+  it('the textbook incumbent accommodates, so a fresh founder enters every market; demand comes from the same world seed', () => {
+    const seed = 42;
+    const rng = mulberry32(seed);
+    const demands = Array.from({ length: 5 }, () => drawDemand(0.6, rng));
+    const expected = demands.reduce((s, d) => s + leafPayoff(d, 'Accommodate', false)[1], 0);
+    expect(textbookIncumbentVsLearner(seed, 0.6, false, 5)).toBe(expected);
+  });
+
+  it('with reputation it fights in Low, which can keep the founder out of later markets', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const run = playMarkets((d) => incumbentChoice(d, true), 0.6, mulberry32(seed));
+      const expected = run.log.reduce((s, m) => s + incumbentPayoff(m.entered, m.demand, m.action, true), 0);
+      expect(textbookIncumbentVsLearner(seed, 0.6, true, 5)).toBe(expected);
+    }
   });
 });

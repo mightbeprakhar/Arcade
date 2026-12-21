@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { recordStartup, type Market, type StartupRole } from '../../state/record';
+import { getLearnerSlot } from '../../state/learners';
+
+/** The series' world seed when the class (as incumbent) is playing the Learner (else undefined). */
+export function startupLearnerSeed(role: StartupRole): number | undefined {
+  const s = getLearnerSlot('startup');
+  return role === 'incumbent' && s.opponent === 'learner' ? s.seeds?.world : undefined;
+}
 import { PredictGate } from '../../components/PredictGate';
 import { GameShell, type Stage } from '../../components/GameShell';
 import { metaById } from '../meta';
@@ -38,7 +45,7 @@ export default function StartupGame() {
   const sol = useMemo(() => solveTree({ p, credible, r }), [p, credible, r]);
   // Record after every market so Humans vs Nash shows the running score.
   useEffect(() => {
-    recordStartup(role, markets, p, credible);
+    recordStartup(role, markets, p, credible, startupLearnerSeed(role));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markets]);
   const st: StartupState = { p, setP, credible, setCredible, r, setR, role, setRole, markets, addMarket: (m) => setMarkets((x) => [...x, m]), resetMarkets: () => setMarkets([]), sol };

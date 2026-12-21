@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { RecordedVersus } from '../../components/RecordedVersus';
+import { LearnerDebrief } from '../../components/LearnerDebrief';
 import { Notes, SectionTitle, Takeaways } from '../../components/ui';
 import { ATTRITION, solveSymmetric } from '../../engine/attrition';
 import type { AttState } from './AttritionGame';
@@ -11,6 +12,7 @@ export function AttDebrief({}: { st: AttState }) {
     <div>
       <SectionTitle kicker="DEBRIEF" title="Humans vs Nash: the bin" />
       <RecordedVersus game="attrition" />
+      <LearnerDebrief game="attrition" />
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Takeaways
           items={[

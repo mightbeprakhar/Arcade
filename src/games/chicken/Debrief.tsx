@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { RecordedVersus } from '../../components/RecordedVersus';
+import { LearnerDebrief } from '../../components/LearnerDebrief';
 import { SectionTitle, Takeaways } from '../../components/ui';
 import type { ChickenSolution } from '../../engine/chicken';
 import type { ChickenState } from './ChickenGame';
@@ -11,6 +12,7 @@ export function ChickenDebrief({ st, sol, accent }: { st: ChickenState; sol: Chi
     <div>
       <SectionTitle kicker="Debrief" title="Humans vs Nash: the bridge" color={accent} />
       <RecordedVersus game="chicken" />
+      <LearnerDebrief game="chicken" />
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Takeaways
           color={accent}

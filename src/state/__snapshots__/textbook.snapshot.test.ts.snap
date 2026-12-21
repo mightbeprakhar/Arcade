@@ -1,0 +1,667 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Textbook mode is unchanged > Advertising: a 20-week season against every library rival, and the tournament 1`] = `
+{
+  "recorded": [
+    {
+      "basePoints": 20,
+      "bonus": 0,
+      "classChoice": "Ad 4/20 weeks vs Always Ad",
+      "classPayoff": 640,
+      "id": "advertising",
+      "nashPayoff": 800,
+      "nashPrediction": "Ad every week (SPNE)",
+      "rounds": 20,
+      "unit": "₹k",
+    },
+    {
+      "basePoints": 340,
+      "bonus": 0,
+      "classChoice": "Ad 4/20 weeks vs Always Save",
+      "classPayoff": 1280,
+      "id": "advertising",
+      "nashPayoff": 800,
+      "nashPrediction": "Ad every week (SPNE)",
+      "rounds": 20,
+      "unit": "₹k",
+    },
+    {
+      "basePoints": 295,
+      "bonus": 0,
+      "classChoice": "Ad 4/20 weeks vs Tit-for-Tat",
+      "classPayoff": 1190,
+      "id": "advertising",
+      "nashPayoff": 800,
+      "nashPrediction": "Ad every week (SPNE)",
+      "rounds": 20,
+      "unit": "₹k",
+    },
+    {
+      "basePoints": 85,
+      "bonus": 0,
+      "classChoice": "Ad 4/20 weeks vs Grim Trigger",
+      "classPayoff": 770,
+      "id": "advertising",
+      "nashPayoff": 800,
+      "nashPrediction": "Ad every week (SPNE)",
+      "rounds": 20,
+      "unit": "₹k",
+    },
+    {
+      "basePoints": 195,
+      "bonus": 0,
+      "classChoice": "Ad 4/20 weeks vs Pavlov",
+      "classPayoff": 990,
+      "id": "advertising",
+      "nashPayoff": 800,
+      "nashPrediction": "Ad every week (SPNE)",
+      "rounds": 20,
+      "unit": "₹k",
+    },
+    {
+      "basePoints": 310,
+      "bonus": 0,
+      "classChoice": "Ad 4/20 weeks vs Generous TFT",
+      "classPayoff": 1220,
+      "id": "advertising",
+      "nashPayoff": 800,
+      "nashPrediction": "Ad every week (SPNE)",
+      "rounds": 20,
+      "unit": "₹k",
+    },
+    {
+      "basePoints": 205,
+      "bonus": 0,
+      "classChoice": "Ad 4/20 weeks vs Random",
+      "classPayoff": 1010,
+      "id": "advertising",
+      "nashPayoff": 800,
+      "nashPrediction": "Ad every week (SPNE)",
+      "rounds": 20,
+      "unit": "₹k",
+    },
+    {
+      "basePoints": 260,
+      "bonus": 100,
+      "classChoice": "Ad 4/20 weeks vs Tit-for-Tat · guessed the rival",
+      "classPayoff": 1120,
+      "id": "advertising",
+      "nashPayoff": 800,
+      "nashPrediction": "Ad every week (SPNE)",
+      "rounds": 20,
+      "unit": "₹k",
+    },
+  ],
+  "seasons": [
+    "AAAAAAAAAAAAAAAAAAAA",
+    "SSSSSSSSSSSSSSSSSSSS",
+    "SSSSASSSSSSASSSSSSAS",
+    "SSSSAAAAAAAAAAAAAAAA",
+    "SSSSAAAAAAASSSSSSSAA",
+    "SSSSSSSSSSSASSSSSSAS",
+    "ASASASSSAASSAAASASSS",
+  ],
+  "tour": [
+    [
+      [
+        "grim",
+        7923,
+        1,
+      ],
+      [
+        "tft",
+        7847.5,
+        2,
+      ],
+      [
+        "pavlov",
+        7763,
+        3,
+      ],
+      [
+        "gtft",
+        7748,
+        4,
+      ],
+      [
+        "alwaysAd",
+        7542,
+        5,
+      ],
+      [
+        "alwaysSave",
+        7479,
+        6,
+      ],
+      [
+        "random",
+        7228.75,
+        7,
+      ],
+    ],
+    [
+      [
+        "grim",
+        7660,
+        1,
+      ],
+      [
+        "alwaysAd",
+        7587,
+        2,
+      ],
+      [
+        "pavlov",
+        7530.5,
+        3,
+      ],
+      [
+        "tft",
+        7437.75,
+        4,
+      ],
+      [
+        "gtft",
+        7305.75,
+        5,
+      ],
+      [
+        "random",
+        7207,
+        6,
+      ],
+      [
+        "alwaysSave",
+        7083.5,
+        7,
+      ],
+    ],
+  ],
+}
+`;
+
+exports[`Textbook mode is unchanged > Chicken: a best-of-5 series against the MSNE driver, both bridges 1`] = `
+{
+  "out": [
+    [
+      {
+        "a": 1,
+        "b": 0,
+        "committed": false,
+      },
+      {
+        "a": 0,
+        "b": 0,
+        "committed": false,
+      },
+      {
+        "a": 0,
+        "b": 0,
+        "committed": false,
+      },
+      {
+        "a": 1,
+        "b": 0,
+        "committed": false,
+      },
+      {
+        "a": 0,
+        "b": 0,
+        "committed": false,
+      },
+    ],
+    [
+      {
+        "a": 1,
+        "b": 0,
+        "committed": false,
+      },
+      {
+        "a": 0,
+        "b": 1,
+        "committed": false,
+      },
+      {
+        "a": 0,
+        "b": 1,
+        "committed": false,
+      },
+      {
+        "a": 1,
+        "b": 1,
+        "committed": false,
+      },
+      {
+        "a": 0,
+        "b": 0,
+        "committed": false,
+      },
+    ],
+  ],
+  "recorded": [
+    {
+      "basePoints": 473,
+      "classChoice": "vs AI driver: won 2–0 in 5 rounds",
+      "classPayoff": 2,
+      "id": "chicken",
+      "nashPayoff": -0.5,
+      "nashPrediction": "Mix: straight 10% (MSNE value -0.1 per round)",
+      "rounds": 5,
+      "unit": "pts for Driver A",
+    },
+    {
+      "basePoints": 0,
+      "classChoice": "Left vs right: Driver A Straight, Driver B Straight",
+      "classPayoff": -20,
+      "id": "chicken",
+      "nashPayoff": -0.2,
+      "nashPrediction": "Mix: Driver A straight 10%, Driver B 10%",
+      "note": "The class crashed.",
+      "unit": "pts (both drivers)",
+    },
+    {
+      "basePoints": 300,
+      "classChoice": "vs AI driver: won 2–2 in 5 rounds, 1 crash",
+      "classPayoff": -5,
+      "id": "chicken",
+      "nashPayoff": -1.25,
+      "nashPrediction": "Mix: straight 10% (MSNE value -0.25 per round)",
+      "rounds": 5,
+      "unit": "pts for Truck",
+    },
+    {
+      "basePoints": 0,
+      "classChoice": "Left vs right: Truck Straight, Car Straight",
+      "classPayoff": -14,
+      "id": "chicken",
+      "nashPayoff": -0.35,
+      "nashPrediction": "Mix: Truck straight 10%, Car 25%",
+      "note": "The class crashed.",
+      "unit": "pts (both drivers)",
+    },
+  ],
+}
+`;
+
+exports[`Textbook mode is unchanged > Startup: five markets as founder and as incumbent, with and without reputation 1`] = `
+{
+  "out": [
+    [
+      {
+        "action": "Accommodate",
+        "demand": "High",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "High",
+        "entered": false,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "High",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "High",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "High",
+        "entered": false,
+      },
+    ],
+    [
+      {
+        "action": "Fight",
+        "demand": "High",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "High",
+        "entered": true,
+      },
+      {
+        "action": "Fight",
+        "demand": "High",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "High",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "Low",
+        "entered": true,
+      },
+    ],
+    [
+      {
+        "action": "Fight",
+        "demand": "Low",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "Low",
+        "entered": false,
+      },
+      {
+        "action": "Fight",
+        "demand": "Low",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "High",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "High",
+        "entered": false,
+      },
+    ],
+    [
+      {
+        "action": "Fight",
+        "demand": "High",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "High",
+        "entered": true,
+      },
+      {
+        "action": "Fight",
+        "demand": "Low",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "Low",
+        "entered": true,
+      },
+      {
+        "action": "Accommodate",
+        "demand": "Low",
+        "entered": true,
+      },
+    ],
+  ],
+  "recorded": [
+    {
+      "basePoints": 300,
+      "classChoice": "Founder: entered 3/5 markets",
+      "classPayoff": 18,
+      "id": "startup",
+      "nashPayoff": 30,
+      "nashPrediction": "Enter every market (p = 0.60)",
+      "rounds": 5,
+      "unit": "profit pts as founder",
+    },
+    {
+      "basePoints": 150,
+      "classChoice": "Incumbent: fought 2 of 5 entries",
+      "classPayoff": 22,
+      "id": "startup",
+      "nashPayoff": 28,
+      "nashPrediction": "Best-respond: always accommodate",
+      "rounds": 5,
+      "unit": "profit pts as incumbent",
+    },
+    {
+      "basePoints": 167,
+      "classChoice": "Founder: entered 3/5 markets",
+      "classPayoff": 0,
+      "id": "startup",
+      "nashPayoff": 3,
+      "nashPrediction": "Enter every market (p = 0.60, credible)",
+      "rounds": 5,
+      "unit": "profit pts as founder",
+    },
+    {
+      "basePoints": 100,
+      "classChoice": "Incumbent: fought 2 of 5 entries",
+      "classPayoff": 22,
+      "id": "startup",
+      "nashPayoff": 27,
+      "nashPrediction": "Best-respond: fight only in Low",
+      "rounds": 5,
+      "unit": "profit pts as incumbent",
+    },
+  ],
+}
+`;
+
+exports[`Textbook mode is unchanged > Ultimatum: Round A against hidden types and Round B against strangers 1`] = `
+{
+  "a": [
+    {
+      "accepted": false,
+      "alphaIdx": 2,
+      "mode": "proposer",
+      "offer": 1000,
+    },
+    {
+      "accepted": false,
+      "alphaIdx": 2,
+      "mode": "proposer",
+      "offer": 2000,
+    },
+    {
+      "accepted": true,
+      "alphaIdx": 0,
+      "mode": "proposer",
+      "offer": 3000,
+    },
+    {
+      "accepted": true,
+      "alphaIdx": 2,
+      "mode": "proposer",
+      "offer": 4000,
+    },
+    {
+      "accepted": true,
+      "alphaIdx": 0,
+      "mode": "proposer",
+      "offer": 5000,
+    },
+  ],
+  "b": [
+    {
+      "accepted": true,
+      "min": 0,
+      "mode": "responder",
+      "offer": 4000,
+    },
+    {
+      "accepted": true,
+      "min": 2000,
+      "mode": "responder",
+      "offer": 5000,
+    },
+    {
+      "accepted": true,
+      "min": 3000,
+      "mode": "responder",
+      "offer": 4000,
+    },
+    {
+      "accepted": true,
+      "min": 4000,
+      "mode": "responder",
+      "offer": 5000,
+    },
+    {
+      "accepted": false,
+      "min": 6000,
+      "mode": "responder",
+      "offer": 3000,
+    },
+  ],
+  "recorded": [
+    {
+      "basePoints": 250,
+      "classChoice": "Round A · proposer: 3/5 deals · Round B · responder: 4/5 deals",
+      "classPayoff": 36000,
+      "details": [
+        {
+          "classPayoff": 18000,
+          "label": "Round A · proposer",
+          "nashPayoff": 18000,
+        },
+        {
+          "classPayoff": 18000,
+          "label": "Round B · responder",
+          "nashPayoff": 21000,
+        },
+      ],
+      "id": "ultimatum",
+      "nashPayoff": 39000,
+      "nashPrediction": "offer ₹1,000 · accept anything above ₹0 (SPNE)",
+      "rounds": 10,
+      "unit": "₹ banked",
+    },
+  ],
+}
+`;
+
+exports[`Textbook mode is unchanged > Waiting Game: standoffs against the textbook roommate 1`] = `
+{
+  "recorded": [
+    {
+      "basePoints": 250,
+      "classChoice": "Conceded after 0 min",
+      "classPayoff": 0,
+      "id": "attrition",
+      "nashPayoff": 0,
+      "nashPrediction": "Quit at rate λ = 0.1/min (mean 10 min)",
+      "unit": "₹",
+    },
+    {
+      "basePoints": 250,
+      "classChoice": "Conceded after 0 min",
+      "classPayoff": 0,
+      "id": "attrition",
+      "nashPayoff": 0,
+      "nashPrediction": "Quit at rate λ = 0.1/min (mean 10 min)",
+      "unit": "₹",
+    },
+    {
+      "basePoints": 450,
+      "classChoice": "Outlasted the roommate after 2 min",
+      "classPayoff": 160,
+      "id": "attrition",
+      "nashPayoff": 0,
+      "nashPrediction": "Quit at rate λ = 0.1/min (mean 10 min)",
+      "unit": "₹",
+    },
+    {
+      "basePoints": 440,
+      "classChoice": "Outlasted the roommate after 2 min",
+      "classPayoff": 152,
+      "id": "attrition",
+      "nashPayoff": 0,
+      "nashPrediction": "Quit at rate λ = 0.1/min (mean 10 min)",
+      "unit": "₹",
+    },
+    {
+      "basePoints": 300,
+      "classChoice": "Outlasted the roommate after 8 min",
+      "classPayoff": 40,
+      "id": "attrition",
+      "nashPayoff": 0,
+      "nashPrediction": "Quit at rate λ = 0.1/min (mean 10 min)",
+      "unit": "₹",
+    },
+    {
+      "basePoints": 0,
+      "classChoice": "Conceded after 8 min",
+      "classPayoff": -288,
+      "id": "attrition",
+      "nashPayoff": 0,
+      "nashPrediction": "Quit at rate λ = 0.1/min (mean 10 min)",
+      "unit": "₹",
+    },
+    {
+      "basePoints": 400,
+      "classChoice": "Outlasted the roommate after 4 min",
+      "classPayoff": 120,
+      "id": "attrition",
+      "nashPayoff": 0,
+      "nashPrediction": "Quit at rate λ = 0.1/min (mean 10 min)",
+      "unit": "₹",
+    },
+    {
+      "basePoints": 203,
+      "classChoice": "Outlasted the roommate after 7 min",
+      "classPayoff": -38,
+      "id": "attrition",
+      "nashPayoff": 0,
+      "nashPrediction": "Quit at rate λ = 0.1/min (mean 10 min)",
+      "unit": "₹",
+    },
+  ],
+  "sim": [
+    5.17001,
+    0.526,
+  ],
+  "standoffs": [
+    {
+      "classConceded": true,
+      "escalating": false,
+      "g": 0,
+      "minute": 0,
+    },
+    {
+      "classConceded": true,
+      "escalating": true,
+      "g": 4,
+      "minute": 0,
+    },
+    {
+      "classConceded": false,
+      "escalating": false,
+      "g": 0,
+      "minute": 2,
+    },
+    {
+      "classConceded": false,
+      "escalating": true,
+      "g": 4,
+      "minute": 2,
+    },
+    {
+      "classConceded": false,
+      "escalating": false,
+      "g": 0,
+      "minute": 8,
+    },
+    {
+      "classConceded": true,
+      "escalating": true,
+      "g": 4,
+      "minute": 8,
+    },
+    {
+      "classConceded": false,
+      "escalating": false,
+      "g": 0,
+      "minute": 4,
+    },
+    {
+      "classConceded": false,
+      "escalating": true,
+      "g": 4,
+      "minute": 7,
+    },
+  ],
+}
+`;

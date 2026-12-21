@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { strategyById, type Move } from '../advertising';
 import { mulberry32 } from '../random';
-import { adLearner, choosePlan, learnerVsLibrary, playSeason, TYPES } from './advertising';
+import { alwaysAdVsLearner, adLearner, choosePlan, learnerVsLibrary, playSeason, TYPES } from './advertising';
 
 const vs = (id: string, seed = 1) => {
   const s = strategyById(id);
@@ -66,5 +66,12 @@ describe('Advertising learner (Bayesian types, receding-horizon plans)', () => {
     expect(rows).toHaveLength(7);
     expect(rows.find((r) => r.id === 'alwaysAd')!.firstAd).toBe(2);
     expect(rows.find((r) => r.id === 'grim')!.firstAd).toBe(20);
+  });
+});
+
+describe('Learner-mode benchmark', () => {
+  it('Always Ad against a fresh Learner earns 840 over 20 weeks (the Learner gets 790)', () => {
+    expect(alwaysAdVsLearner(20)).toBe(840);
+    expect(alwaysAdVsLearner(1)).toBe(80);
   });
 });

@@ -5,6 +5,12 @@ import { founderEnters, founderPayoff, incumbentPayoff, nashIncumbentPayoff, typ
 import { ATTRITION, attritionPayoffs, solveSymmetric } from '../engine/attrition';
 import { GUESS_BONUS, ranges, scalePoints } from '../engine/score';
 import { recordResult } from './results';
+import { alwaysAdVsLearner } from '../engine/learn/advertising';
+import { textbookResponderVsLearner } from '../engine/learn/ultimatum';
+import { textbookIncumbentVsLearner } from '../engine/learn/startup';
+
+/** The closing-screen tag for a series played against the Learner. */
+export const VS_LEARNER = 'vs the Learner';
 
 /*
  * Each game records its Humans-vs-Nash row after every round it plays, so the closing
@@ -16,7 +22,7 @@ const rupee = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 /* ---------- Chicken ---------- */
 export type ChickenRound = { a: Move; b: Move; committed: boolean };
 
-export function recordChickenSeries(sol: ChickenSolution, rounds: ChickenRound[], asymmetric: boolean) {
+export function recordChickenSeries(sol: ChickenSolution, rounds: ChickenRound[], asymmetric: boolean, learner = false) {
   if (!rounds.length) return;
   const t = seriesTally(rounds, sol.game);
   recordResult('chicken', {
@@ -28,6 +34,8 @@ export function recordChickenSeries(sol: ChickenSolution, rounds: ChickenRound[]
     // Points follow payoff (not rounds won), so against the MSNE driver every strategy has the same expected score.
     basePoints: scalePoints(t.classTotal, ranges.chicken(asymmetric), t.played),
     rounds: t.played,
+    // The MSNE value does not depend on the opponent, so the benchmark is the same against the Learner.
+    note: learner ? VS_LEARNER : undefined,
   });
 }
 
@@ -58,12 +66,13 @@ export function recordAdvertising(classMoves: AdMove[], aiMoves: AdMove[], oppon
   recordResult('advertising', {
     classChoice: `Ad ${ads}/${weeks} weeks vs ${weeks >= ROUNDS ? rivalName : 'the rival'}${guessCorrect === undefined ? '' : guessCorrect ? ' · guessed the rival' : ' · guess missed'}`,
     classPayoff: total,
-    nashPrediction: 'Ad every week (SPNE)',
-    nashPayoff: finiteHorizonSPNE(weeks).length * PD.P,
+    nashPrediction: learner ? 'Ad every week (SPNE), against a fresh Learner' : 'Ad every week (SPNE)',
+    nashPayoff: learner ? alwaysAdVsLearner(weeks) : finiteHorizonSPNE(weeks).length * PD.P,
     unit: '₹k',
     basePoints: scalePoints(total, ranges.advertising(), weeks),
     bonus: guessCorrect ? GUESS_BONUS : 0,
     rounds: weeks,
+    note: learner ? VS_LEARNER : undefined,
   });
 }
 
@@ -72,8 +81,12 @@ export type UltRound =
   | { mode: 'proposer'; offer: number; alphaIdx: number; accepted: boolean }
   | { mode: 'responder'; min: number; offer: number; accepted: boolean };
 
-/** Bank so far and what the equilibrium player would have banked against the same strangers. */
-export function ultimatumBank(rounds: UltRound[]) {
+/**
+ * Bank so far and what the equilibrium player would have banked against the same strangers.
+ * With `learnerSeed` (Round B against the Learner) the benchmark is the textbook Responder against a
+ * fresh proposer with the same seed, since a learning proposer would have offered it something else.
+ */
+export function ultimatumBank(rounds: UltRound[], learnerSeed?: number) {
   let bank = 0;
   let nash = 0;
   rounds.forEach((rd) => {
@@ -85,17 +98,18 @@ export function ultimatumBank(rounds: UltRound[]) {
       nash += nashResponderPayoff(rd.offer);
     }
   });
+  if (learnerSeed !== undefined && rounds.length && rounds[0].mode === 'responder') nash = textbookResponderVsLearner(learnerSeed, rounds.length);
   return { bank, nash, accepted: rounds.filter((r) => r.accepted).length };
 }
 
 /** Records Round A (class proposes) and Round B (class responds) together, so one never erases the other. */
-export function recordUltimatum(roundsA: UltRound[], roundsB: UltRound[]) {
+export function recordUltimatum(roundsA: UltRound[], roundsB: UltRound[], learnerSeedB?: number) {
   const parts = [
     { label: 'Round A · proposer', rounds: roundsA, mode: 'proposer' as const },
-    { label: 'Round B · responder', rounds: roundsB, mode: 'responder' as const },
+    { label: learnerSeedB === undefined ? 'Round B · responder' : 'Round B · responder vs the Learner', rounds: roundsB, mode: 'responder' as const },
   ].filter((p) => p.rounds.length);
   if (!parts.length) return;
-  const sums = parts.map((p) => ({ ...p, ...ultimatumBank(p.rounds) }));
+  const sums = parts.map((p) => ({ ...p, ...ultimatumBank(p.rounds, p.mode === 'responder' ? learnerSeedB : undefined) }));
   const classPayoff = sums.reduce((s, p) => s + p.bank, 0);
   const nashPayoff = sums.reduce((s, p) => s + p.nash, 0);
   recordResult('ultimatum', {
@@ -108,6 +122,7 @@ export function recordUltimatum(roundsA: UltRound[], roundsB: UltRound[]) {
     basePoints: Math.round(sums.reduce((s, p) => s + scalePoints(p.bank, ranges.ultimatum(p.mode), p.rounds.length), 0) / sums.length),
     rounds: sums.reduce((s, p) => s + p.rounds.length, 0),
     details: sums.map((p) => ({ label: p.label, classPayoff: p.bank, nashPayoff: p.nash })),
+    note: learnerSeedB !== undefined && roundsB.length ? VS_LEARNER : undefined,
   });
 }
 
@@ -115,7 +130,8 @@ export function recordUltimatum(roundsA: UltRound[], roundsB: UltRound[]) {
 export type Market = { entered: boolean; demand: Demand; action: IncAction };
 export type StartupRole = 'founder' | 'incumbent';
 
-export function startupScore(role: StartupRole, markets: Market[], p: number, credible: boolean) {
+/** With `learnerWorldSeed` (class = incumbent against the Learner) Nash replays the textbook incumbent against a fresh founder on the same markets. */
+export function startupScore(role: StartupRole, markets: Market[], p: number, credible: boolean, learnerWorldSeed?: number) {
   let score = 0;
   let nash = 0;
   markets.forEach((m) => {
@@ -127,27 +143,30 @@ export function startupScore(role: StartupRole, markets: Market[], p: number, cr
       nash += nashIncumbentPayoff(m.entered, m.demand, credible);
     }
   });
+  if (learnerWorldSeed !== undefined && role === 'incumbent' && markets.length) nash = textbookIncumbentVsLearner(learnerWorldSeed, p, credible, markets.length);
   return { score, nash };
 }
 
-export function recordStartup(role: StartupRole, markets: Market[], p: number, credible: boolean) {
+export function recordStartup(role: StartupRole, markets: Market[], p: number, credible: boolean, learnerWorldSeed?: number) {
   if (!markets.length) return;
-  const { score, nash } = startupScore(role, markets, p, credible);
+  const learner = learnerWorldSeed !== undefined && role === 'incumbent';
+  const { score, nash } = startupScore(role, markets, p, credible, learnerWorldSeed);
   const entries = markets.filter((m) => m.entered).length;
   const fights = markets.filter((m) => m.entered && m.action === 'Fight').length;
   recordResult('startup', {
     classChoice: role === 'founder' ? `Founder: entered ${entries}/${markets.length} markets` : `Incumbent: fought ${fights} of ${entries} entries`,
     classPayoff: score,
-    nashPrediction: role === 'founder' ? `${founderEnters(p, credible) ? 'Enter' : 'Stay out'} every market (p = ${p.toFixed(2)}${credible ? ', credible' : ''})` : `Best-respond: ${credible ? 'fight only in Low' : 'always accommodate'}`,
+    nashPrediction: role === 'founder' ? `${founderEnters(p, credible) ? 'Enter' : 'Stay out'} every market (p = ${p.toFixed(2)}${credible ? ', credible' : ''})` : `Best-respond: ${credible ? 'fight only in Low' : 'always accommodate'}${learner ? ', against a fresh Learner' : ''}`,
     nashPayoff: nash,
     unit: `profit pts as ${role}`,
     basePoints: scalePoints(score, ranges.startup(role, credible), markets.length),
     rounds: markets.length,
+    note: learner ? VS_LEARNER : undefined,
   });
 }
 
 /* ---------- Waiting game ---------- */
-export function recordAttrition(rd: { minute: number; classConceded: boolean; escalating: boolean; g: number }) {
+export function recordAttrition(rd: { minute: number; classConceded: boolean; escalating: boolean; g: number }, learner = false) {
   const { V, c } = ATTRITION;
   const s = solveSymmetric(V, c);
   const pay = attritionPayoffs(rd.minute, rd.classConceded, V, c, rd.escalating ? rd.g : 0).classPayoff;
@@ -158,5 +177,7 @@ export function recordAttrition(rd: { minute: number; classConceded: boolean; es
     nashPayoff: s.expectedPayoff,
     unit: '₹',
     basePoints: scalePoints(pay, ranges.attrition()),
+    // The MSNE value does not depend on the opponent, so the benchmark is the same against the Learner.
+    note: learner ? VS_LEARNER : undefined,
   });
 }

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { GAMES } from '../games/meta';
 import { beatNashFor, clearAllResults, pointsFor, usePredictions, useResults } from '../state/results';
+import { clearAllLearners } from '../state/learners';
 import { usePresenter, toggleFullscreen } from '../state/presenter';
 import { ArcadeCabinet, PAINT } from './hub/ArcadeCabinet';
 import { Cabinet3D } from './hub/Cabinet3D';
@@ -149,7 +150,10 @@ export default function Hub() {
             <button
               className="btn-ghost"
               onClick={() => {
-                if (window.confirm('Start a new session? This clears every game result, prediction and point in this tab.')) clearAllResults();
+                if (window.confirm('Start a new session? This clears every game result, prediction and point in this tab, and every Learner’s memory.')) {
+                  clearAllResults();
+                  clearAllLearners();
+                }
               }}
             >
               ↺ NEW SESSION

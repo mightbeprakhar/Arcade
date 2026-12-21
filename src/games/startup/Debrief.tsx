@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { RecordedVersus } from '../../components/RecordedVersus';
+import { LearnerDebrief } from '../../components/LearnerDebrief';
 import { Notes, SectionTitle, Takeaways } from '../../components/ui';
 import { solveTree } from '../../engine/startup';
 import type { StartupState } from './StartupGame';
@@ -9,6 +10,7 @@ export function StartupDebrief({}: { st: StartupState }) {
     <div>
       <SectionTitle kicker="DEBRIEF" title="Humans vs Nash: the market" />
       <RecordedVersus game="startup" />
+      <LearnerDebrief game="startup" />
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Takeaways
           items={[

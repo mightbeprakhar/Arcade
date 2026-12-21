@@ -1,6 +1,6 @@
-import { MARKETS, STARTUP, drawDemand, leafPayoff, type Demand, type IncAction } from '../startup';
+import { MARKETS, STARTUP, drawDemand, incumbentChoice, incumbentPayoff, leafPayoff, type Demand, type IncAction } from '../startup';
 import type { Rng } from '../random';
-import { betaMean, type Description, type Learner } from './common';
+import { betaMean, stream, type Description, type Learner } from './common';
 
 /*
  * Startup entry, class = the incumbent: a founder who learns whether the class will fight.
@@ -104,4 +104,13 @@ export function playMarkets(policy: (d: Demand, t: number) => IncAction, p: numb
     log.push({ entered, demand, action, f: fightEstimate(b) });
   }
   return { belief: b, log };
+}
+
+/**
+ * Learner-mode benchmark: the textbook incumbent (accommodate; fight in Low only when the threat is
+ * credible) against a fresh founder, on the same markets (the same `world` seed draws the demand).
+ */
+export function textbookIncumbentVsLearner(worldSeed: number, p: number, credible: boolean, markets: number): number {
+  const run = playMarkets((d) => incumbentChoice(d, credible), p, stream(worldSeed).next, markets);
+  return run.log.reduce((s, m) => s + incumbentPayoff(m.entered, m.demand, m.action, credible), 0);
 }
