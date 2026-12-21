@@ -17,10 +17,21 @@ Every game runs the same loop: **Story → Play → Solve → Simulate → Debri
 | 5 | **Startup Entry** | Sequential games with a chance move; credible vs non-credible threats; expected utility and risk attitude |
 
 
+## Game Lab: solve any game
+
+The arcade also has a **Game Lab** at [`/lab`](https://arcade-gt.vercel.app/lab) (the green tech bench on the arcade floor). Type in any two-player game and it shows the full solution, with exact fractions:
+
+- **Payoff matrices** up to 6 × 6: best responses, dominance and IESDS round by round, **every** Nash equilibrium (pure and mixed) with its indifference equations, Pareto efficiency, security levels, and the best-response picture.
+- **Game trees** with chance moves: animated backward induction, every subgame-perfect equilibrium, and the tree's normal form showing which Nash equilibria rest on empty threats.
+- **Share links** that carry the whole game in the URL, and **Copy as LaTeX** for reports.
+- Each game's Solve stage has an **Open in Game Lab** link that loads its payoffs.
+
+How to use it and how the algorithms work: [docs/06-game-lab.md](docs/06-game-lab.md).
+
 ## How it's built
 
 - **Vite + React + TypeScript**, Tailwind CSS, Framer Motion, Recharts, KaTeX, React Router.
-- All game maths lives in `src/engine/` as plain TypeScript, with Vitest tests for every equilibrium value. The UI reads every number from the engine; nothing is hard-coded on screen.
+- All game maths lives in `src/engine/` as plain TypeScript, with Vitest tests for every equilibrium value. The Game Lab's solver (`src/engine/lab/`) uses exact fractions and is checked against the arcade's own engines and a 500-game fuzz test. The UI reads every number from the engine; nothing is hard-coded on screen.
 - Works offline once loaded: fonts are bundled and there are no runtime API calls.
 - Deployed on Vercel; `vercel.json` rewrites all routes to `index.html` so deep links work.
 
