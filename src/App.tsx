@@ -10,6 +10,7 @@ const Chicken = lazy(() => import('./games/chicken/ChickenGame'));
 const Advertising = lazy(() => import('./games/advertising/AdvertisingGame'));
 const Attrition = lazy(() => import('./games/attrition/AttritionGame'));
 const Startup = lazy(() => import('./games/startup/StartupGame'));
+const Lab = lazy(() => import('./pages/lab/LabPage'));
 
 function Game({ C }: { C: ComponentType }) {
   return <Resettable>{(k) => <C key={k} />}</Resettable>;
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/attrition" element={<Game C={Attrition} />} />
           <Route path="/startup" element={<Game C={Startup} />} />
           <Route path="/results" element={<Results />} />
+          <Route path="/lab" element={<Lab />} />
           <Route path="*" element={<Hub />} />
         </Routes>
       </Suspense>
