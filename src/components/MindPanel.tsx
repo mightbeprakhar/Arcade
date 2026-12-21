@@ -49,6 +49,7 @@ export function MindPanel({
   trailLabel,
   trailFormat = pct,
   trailDomain = [0, 1],
+  trailUnit = 'round',
   showChart = false,
 }: {
   /** e.g. "The other driver" */
@@ -64,6 +65,8 @@ export function MindPanel({
   trailLabel?: string;
   trailFormat?: (v: number) => string;
   trailDomain?: [number, number];
+  /** What one step of the trail is ("round" unless a game counts minutes). */
+  trailUnit?: string;
   /** Show How it learned (after a series ends). */
   showChart?: boolean;
 }) {
@@ -120,14 +123,14 @@ export function MindPanel({
       {showChart && data.length > 1 && (
         <div>
           <span className="label">HOW IT LEARNED</span>
-          {trailLabel && <p className="text-base text-ink-3">{trailLabel}, after each round</p>}
+          {trailLabel && <p className="text-base text-ink-3">{trailLabel}, after each {trailUnit}</p>}
           <div className="mt-2 h-40">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid {...grid} />
                 <XAxis dataKey="round" {...axis} />
                 <YAxis {...axis} domain={trailDomain} tickFormatter={trailFormat} width={56} />
-                <Tooltip {...tooltip} formatter={(v: number) => [trailFormat(v), trailLabel ?? 'belief']} labelFormatter={(r) => `After round ${r}`} />
+                <Tooltip {...tooltip} formatter={(v: number) => [trailFormat(v), trailLabel ?? 'belief']} labelFormatter={(r) => `After ${trailUnit} ${r}`} />
                 <Line type="linear" dataKey="v" stroke={SERIES.gold} strokeWidth={3} dot={{ r: 3, fill: SERIES.gold }} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
