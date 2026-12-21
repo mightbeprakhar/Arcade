@@ -13,6 +13,10 @@ import { TreeEditor, drawable, playerColors } from './TreeEditor';
 
 const START = 'entry';
 const STEP_MS = 1400;
+/** The tree's smallest text is 17 units; 0.72× keeps it at 12px or more. 1.15× stops tall trees growing huge. */
+const TREE_SCALE: [number, number] = [0.72, 1.15];
+/** bg-deep, the drawing's canvas colour (label backdrops match it). */
+const CANVAS = '#151233';
 
 const blankTree = (): TreeDraft => ({
   players: ['Player 1', 'Player 2'],
@@ -142,7 +146,20 @@ export function ExtensiveTab({ onOpenNormal, initial }: { onOpenNormal: (g: Game
           ))}
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-2">
+        {/* The drawing takes the full panel width above the editor, so its text stays readable (at least 12px). */}
+        <div className="space-y-6">
+          <div className="overflow-x-auto border-4 border-black bg-deep p-2">
+            <GameTree
+              root={drawable(draft)}
+              playerColors={playerColors(draft)}
+              values={view.values}
+              pruned={view.pruned}
+              chosen={view.chosen}
+              highlightPath={view.path}
+              scaleRange={TREE_SCALE}
+              labelBackdrop={CANVAS}
+            />
+          </div>
           <div className="max-h-[48rem] overflow-y-auto pr-1">
             <TreeEditor
               draft={draft}
@@ -152,16 +169,6 @@ export function ExtensiveTab({ onOpenNormal, initial }: { onOpenNormal: (g: Game
                 setDraft(d);
                 setPresetId('custom');
               }}
-            />
-          </div>
-          <div className="overflow-x-auto border-4 border-black bg-deep p-2">
-            <GameTree
-              root={drawable(draft)}
-              playerColors={playerColors(draft)}
-              values={view.values}
-              pruned={view.pruned}
-              chosen={view.chosen}
-              highlightPath={view.path}
             />
           </div>
         </div>

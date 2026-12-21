@@ -23,10 +23,11 @@ const { draft, onChange, errors, full } = ctx;
     <div className={depth ? 'border-l-4 pl-3 sm:pl-4' : ''} style={depth ? { borderColor: '#3a3480' } : undefined}>
       {via}
       <div className={`space-y-3 border-4 bg-panel p-3 ${err ? 'border-red' : 'border-black'}`} style={{ borderLeftColor: err ? undefined : colorOf(n), borderLeftWidth: 8 }}>
-        <div className="flex flex-wrap items-center gap-2">
+        {/* At 480px and below the type select and the name stack, so the name box keeps its width. */}
+        <div className="flex flex-col gap-2 min-[481px]:flex-row min-[481px]:flex-wrap min-[481px]:items-center">
           <select
             aria-label="Node type"
-            className={field}
+            className={`${field} w-full min-[481px]:w-auto`}
             value={kindOf(n)}
             onChange={(e) => {
               const k = e.target.value as Kind;
@@ -39,10 +40,11 @@ const { draft, onChange, errors, full } = ctx;
             <option value="terminal">End: payoffs</option>
           </select>
           {n.kind !== 'terminal' && (
-            <input aria-label="Node label" className={`${field} min-w-0 flex-1`} placeholder="Label (optional)" value={n.label} onChange={(e) => onChange(updateNode(draft, n.id, { label: e.target.value }))} />
+            <input aria-label="Node label" className={`${field} w-full min-w-0 min-[481px]:w-auto min-[481px]:flex-1`} placeholder="Label (optional)" value={n.label} onChange={(e) => onChange(updateNode(draft, n.id, { label: e.target.value }))} />
           )}
-          {n.kind === 'terminal' &&
-            ([0, 1] as const).map((k) => (
+          {n.kind === 'terminal' && (
+            <div className="flex gap-2">
+            {([0, 1] as const).map((k) => (
               <input
                 key={k}
                 aria-label={`${draft.players[k] || `Player ${k + 1}`}'s payoff`}
@@ -57,6 +59,8 @@ const { draft, onChange, errors, full } = ctx;
                 }}
               />
             ))}
+            </div>
+          )}
         </div>
         {err && <p className="text-base leading-snug text-red">{err}</p>}
         {n.kind !== 'terminal' && (

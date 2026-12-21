@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { T, T_SLOW } from './motion';
 
@@ -40,6 +41,36 @@ function layout(root: TreeNode) {
 }
 
 /**
+ * The player name under a decision node. With `backdrop`, it sits on a rectangle in the canvas colour,
+ * sized to the measured text, so the edges leaving the node never run through the words.
+ */
+function NodeLabel({ x, y, color, text, backdrop }: { x: number; y: number; color: string; text: string; backdrop?: string }) {
+  const ref = useRef<SVGTextElement>(null);
+  // First paint uses an estimate; the measured width replaces it before the browser shows anything.
+  const [w, setW] = useState(text.length * 17 * 0.6);
+  // Re-measured after every render: a tree drawn in a hidden tab measures 0 until it is shown.
+  useLayoutEffect(() => {
+    if (!backdrop || !ref.current) return;
+    let m = 0;
+    try {
+      m = ref.current.getBBox().width;
+    } catch {
+      /* getBBox can throw on a hidden svg; keep the estimate */
+    }
+    if (m > 0 && Math.abs(m - w) > 0.5) setW(m);
+  });
+  const ty = backdrop ? y + 46 : y + 40;
+  return (
+    <>
+      {backdrop && <rect x={x - w / 2 - 6} y={ty - 17} width={w + 12} height={24} rx={4} fill={backdrop} />}
+      <text ref={ref} x={x} y={ty} textAnchor="middle" fontSize={17} fill={color} style={backdrop ? undefined : { paintOrder: 'stroke', stroke: '#1d1a3a', strokeWidth: 5 }}>
+        {text}
+      </text>
+    </>
+  );
+}
+
+/**
  * Extensive-form tree (root on the left). Backward induction is shown by passing
  * `pruned` edges (faded + struck) and `chosen` edges (thick accent), plus `values`
  * written beside nodes as they are solved.
@@ -53,6 +84,8 @@ export function GameTree({
   payoffColors = ['#5aa7ff', '#ef5a4b'],
   accent = '#ffcc4d',
   highlightPath = new Set(),
+  scaleRange,
+  labelBackdrop,
 }: {
   root: TreeNode;
   pruned?: Set<string>;
@@ -62,13 +95,24 @@ export function GameTree({
   payoffColors?: [string, string];
   accent?: string;
   highlightPath?: Set<string>;
+  /** [min, max] drawing scale. The svg then fills its container but never renders text smaller or larger
+   *  than this many times its drawn size (the container should scroll sideways). Default: up to max-w-4xl. */
+  scaleRange?: [number, number];
+  /** Canvas colour: put each decision node's player label on a box of this colour. */
+  labelBackdrop?: string;
 }) {
   const { placed, width, height } = layout(root);
   const edges: { from: Placed; to: Placed; e: TreeEdge }[] = [];
   placed.forEach((p) => p.node.children?.forEach((e) => edges.push({ from: p, to: placed.get(e.to.id)!, e })));
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="mx-auto block h-auto w-full max-w-4xl" role="img" aria-label="Game tree">
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className={scaleRange ? 'mx-auto block h-auto w-full' : 'mx-auto block h-auto w-full max-w-4xl'}
+      style={scaleRange ? { minWidth: width * scaleRange[0], maxWidth: width * scaleRange[1] } : undefined}
+      role="img"
+      aria-label="Game tree"
+    >
       {edges.map(({ from, to, e }) => {
         const isPruned = pruned.has(e.id);
         const isChosen = chosen.has(e.id);
@@ -135,9 +179,7 @@ export function GameTree({
             ) : (
               <rect x={x - 16} y={y - 16} width={32} height={32} fill="#151233" stroke={color} strokeWidth={4} />
             )}
-            <text x={x} y={y + 40} textAnchor="middle" fontSize={17} fill={color} style={{ paintOrder: 'stroke', stroke: '#1d1a3a', strokeWidth: 5 }}>
-              {node.kind === 'chance' ? 'Nature' : node.player}
-            </text>
+            {!labelBackdrop && <NodeLabel x={x} y={y} color={color} text={node.kind === 'chance' ? 'Nature' : node.player ?? ''} />}
             {v && (
               <motion.text
                 key={v}
@@ -158,6 +200,20 @@ export function GameTree({
           </g>
         );
       })}
+      {/* With a backdrop, the labels go on top of everything so no edge crosses them. */}
+      {labelBackdrop &&
+        [...placed.values()].map(({ node, x, y }) =>
+          node.kind === 'terminal' ? null : (
+            <NodeLabel
+              key={`l${node.id}`}
+              x={x}
+              y={y}
+              color={node.kind === 'chance' ? '#ffcc4d' : playerColors[node.player ?? ''] ?? '#f6f0dc'}
+              text={node.kind === 'chance' ? 'Nature' : node.player ?? ''}
+              backdrop={labelBackdrop}
+            />
+          ),
+        )}
     </svg>
   );
 }
