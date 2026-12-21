@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { VotePanel } from '../../components/VotePanel';
 import { NextStageButton } from '../../components/GameShell';
@@ -8,6 +8,11 @@ import { C, face } from '../../components/pixel/sprites';
 import { Toggle } from '../../components/ui';
 import { MARKETS, STARTUP, drawDemand, founderEnters, incumbentChoice, leafPayoff, type Demand, type IncAction } from '../../engine/startup';
 import { startupScore } from '../../state/record';
+import { MindPanel } from '../../components/MindPanel';
+import { OpponentToggle } from '../../components/OpponentToggle';
+import { newSeeds, streams, type Stream } from '../../engine/learn/common';
+import { fightEstimate, startLearner, type StartAction, type StartBelief } from '../../engine/learn/startup';
+import { clearTrail, getLearnerSlot, saveBelief, setOpponent, useLearnerSlot, wipeBelief } from '../../state/learners';
 import type { Market, StartupRole, StartupState } from './StartupGame';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -35,25 +40,51 @@ export function StartupPlay({ st }: { st: StartupState }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // The Learner: when the class is the incumbent, a founder who learns whether the class fights.
+  const slot = useLearnerSlot('startup');
+  const learner = slot.opponent === 'learner' && st.role === 'incumbent';
+  const ctx = { p: st.p };
+  const belief = (st.markets.length ? (slot.belief as StartBelief | undefined) : undefined) ?? startLearner.prior(ctx);
+  const rng = useRef<{ world: Stream; mind: Stream }>(streams(newSeeds()));
+  const [planned, setPlanned] = useState<{ action: StartAction; why: string } | null>(null);
+  const [lastWhy, setLastWhy] = useState<string | null>(null);
+  useEffect(() => {
+    if (learner && phase === 'decide' && !planned && !over) setPlanned(startLearner.act(belief, ctx, rng.current.mind.next));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [learner, phase, planned, over]);
+
   const finish = (action: IncAction) => {
     st.addMarket({ entered, demand, action });
+    if (learner) {
+      const cur = (st.markets.length ? (getLearnerSlot('startup').belief as StartBelief | undefined) : undefined) ?? startLearner.prior(ctx);
+      const next = startLearner.update(cur, entered ? { entered: true, action } : { entered: false }, ctx);
+      saveBelief('startup', next, fightEstimate(next));
+      if (planned) setLastWhy(planned.why);
+    }
     setPhase('done');
   };
   const startMarket = (enter: boolean) => {
+    if (learner && !st.markets.length) clearTrail('startup', fightEstimate(belief));
     setEntered(enter);
-    setDemand(drawDemand(st.p));
+    setDemand(drawDemand(st.p, learner ? rng.current.world.next : undefined));
     setPhase('flip');
   };
-  const nextMarket = () => setPhase('decide');
+  const nextMarket = () => {
+    setPlanned(null);
+    setPhase('decide');
+  };
   const newSeries = () => {
     st.resetMarkets();
+    rng.current = streams(newSeeds());
+    setPlanned(null);
+    setLastWhy(null);
     setPhase('decide');
   };
   const setRole = (r: StartupRole) => {
     if (st.markets.length || phase !== 'decide') return;
     st.setRole(r);
   };
-  const aiEnters = founderEnters(st.p, st.credible);
+  const aiEnters = learner ? (planned ?? startLearner.act(belief, ctx, rng.current.mind.next)).action === 'Enter' : founderEnters(st.p, st.credible);
 
   return (
     <div className="space-y-6">
@@ -79,6 +110,17 @@ export function StartupPlay({ st }: { st: StartupState }) {
           />
         </div>
       </div>
+
+      <OpponentToggle
+        value={slot.opponent}
+        locked={st.markets.length > 0 || phase !== 'decide'}
+        unavailable={st.role === 'founder' ? 'The Learner plays only when the class is the incumbent: as founder, you face the textbook incumbent.' : undefined}
+        onChange={(o) => {
+          setOpponent('startup', o);
+          setPlanned(null);
+          setLastWhy(null);
+        }}
+      />
 
       <Panel className="grid grid-cols-3 items-center gap-4 p-4 text-center">
         <div>
@@ -118,7 +160,7 @@ export function StartupPlay({ st }: { st: StartupState }) {
           <Sprite {...face(aiEnters ? 'happy' : 'scared', C.brown, C.skin, C.teal, 'spiky')} px={6} />
           <div className="space-y-4">
             <Narration>
-              Market {marketNo}: an AI founder who plays by the theory looks at your market. {aiEnters ? 'It decides to enter.' : `It stays out, so you keep all ${STARTUP.stayOut[1]}.`}
+              Market {marketNo}: {learner ? 'the Learner founder, who remembers how you treated it,' : 'an AI founder who plays by the theory'} looks at your market. {aiEnters ? 'It decides to enter.' : `It stays out, so you keep all ${STARTUP.stayOut[1]}.`}
             </Narration>
             <button className="btn-primary" onClick={() => startMarket(aiEnters)}>
               {aiEnters ? 'FLIP FOR DEMAND ▶' : 'NEXT ▶'}
@@ -152,6 +194,23 @@ export function StartupPlay({ st }: { st: StartupState }) {
       )}
 
       {phase === 'done' && last && <Outcome st={st} m={last} over={over} onNext={nextMarket} onNew={newSeries} />}
+
+      {learner && (
+        <MindPanel
+          character="The founder"
+          description={startLearner.describe(belief, ctx)}
+          why={lastWhy}
+          nextWhy={planned && phase === 'decide' ? `It will ${planned.action === 'Enter' ? 'enter' : 'stay out'}.` : null}
+          onWipe={() => {
+            wipeBelief('startup');
+            setPlanned(null);
+          }}
+          trail={slot.trail}
+          trailLabel="its estimate of your chance of fighting"
+          trailUnit="market"
+          showChart={over}
+        />
+      )}
     </div>
   );
 }
