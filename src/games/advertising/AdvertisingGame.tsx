@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { recordAdvertising } from '../../state/record';
+import { getLearnerSlot } from '../../state/learners';
 import { GameShell, type Stage } from '../../components/GameShell';
 import { PredictGate } from '../../components/PredictGate';
 import { metaById } from '../meta';
@@ -33,7 +34,7 @@ export default function AdvertisingGame() {
   const [guess, setGuess] = useState<string | null>(null);
   // Record for Humans vs Nash after every week, and again when the mystery guess is made.
   useEffect(() => {
-    recordAdvertising(classMoves, aiMoves, opponent, mystery, guess);
+    recordAdvertising(classMoves, aiMoves, opponent, mystery, guess, getLearnerSlot('advertising').opponent === 'learner');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classMoves.length, guess]);
   const st: AdState = {

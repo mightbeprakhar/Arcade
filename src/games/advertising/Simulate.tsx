@@ -8,6 +8,7 @@ import type { TournamentRow } from '../../engine/advertising';
 import { ROUNDS, STRATEGIES, playMatch, runTournament, strategyById } from '../../engine/advertising';
 import { mulberry32 } from '../../engine/random';
 import { CumulativeChart } from './Tally';
+import { LearnerVsLibraryCard } from './LearnerVsLibrary';
 
 export function AdSimulate({ accent }: { accent: string }) {
   const [noise, setNoise] = useState(0);
@@ -87,6 +88,7 @@ export function AdSimulate({ accent }: { accent: string }) {
           </div>
         </div>
       </div>
+      <LearnerVsLibraryCard />
       <div className="mt-6">
         <NextStageButton label="Debrief" />
       </div>

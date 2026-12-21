@@ -48,10 +48,10 @@ export function recordChickenRoom(sol: ChickenSolution, o: { a: Move; b: Move },
 
 /* ---------- Advertising ---------- */
 /** `guess` is the class's locked-in guess for a mystery rival (null until made). The rival's name stays hidden until then. */
-export function recordAdvertising(classMoves: AdMove[], aiMoves: AdMove[], opponent: string, mystery: boolean, guess: string | null) {
+export function recordAdvertising(classMoves: AdMove[], aiMoves: AdMove[], opponent: string, mystery: boolean, guess: string | null, learner = false) {
   if (!classMoves.length) return;
   const guessCorrect = mystery && guess !== null ? guess === opponent : undefined;
-  const rivalName = mystery && guess === null ? 'a mystery rival' : strategyById(opponent).name;
+  const rivalName = learner ? 'the Learner' : mystery && guess === null ? 'a mystery rival' : strategyById(opponent).name;
   const total = classMoves.reduce((s, m, i) => s + payoffs(m, aiMoves[i])[0], 0);
   const ads = classMoves.filter((m) => m === 'A').length;
   const weeks = classMoves.length;

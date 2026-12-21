@@ -8,6 +8,11 @@ import { PixelShop } from './Shop';
 import { ActionWord, Panel } from '../../components/comic';
 import { C } from '../../components/pixel/sprites';
 import type { AdState } from './AdvertisingGame';
+import { useMemo, useState } from 'react';
+import { MindPanel } from '../../components/MindPanel';
+import { OpponentToggle } from '../../components/OpponentToggle';
+import { adLearner, topProbability, type AdBelief } from '../../engine/learn/advertising';
+import { clearTrail, saveBelief, setOpponent as setRival, useLearnerSlot, wipeBelief } from '../../state/learners';
 
 const AUTOPLAY = ['tft', 'alwaysAd', 'alwaysSave'];
 
@@ -19,27 +24,70 @@ export function AdPlay({ st, accent }: { st: AdState; accent: string }) {
   const started = round > 0;
   const done = round >= ROUNDS;
   const opp = strategyById(st.opponent);
-  const oppName = hidden ? 'Mystery rival' : `Bean There (${opp.name})`;
+  // The Learner: Bean There works out the class's strategy week by week (Textbook = the library rival, as before).
+  const slot = useLearnerSlot('advertising');
+  const learner = slot.opponent === 'learner';
+  // Each 20-week match starts from its prior: it is a fresh guess about which strategy the class is using.
+  const belief = (started ? (slot.belief as AdBelief | undefined) : undefined) ?? adLearner.prior({ classMoves: [], aiMoves: [] });
+  const [lastWhy, setLastWhy] = useState<string | null>(null);
+  const planned = useMemo(
+    () => (learner && !done ? adLearner.act(belief, { classMoves: st.classMoves, aiMoves: st.aiMoves }, Math.random) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [learner, done, round, slot.belief],
+  );
+  const oppName = learner ? 'Bean There (the Learner)' : hidden ? 'Mystery rival' : `Bean There (${opp.name})`;
   const cum = cumulative(st.classMoves, st.aiMoves);
   const last = cum.at(-1);
 
+  /** The Learner's move this week, then what it learns from the class's move (it plans deterministically). */
+  const learnerWeek = (b: AdBelief, cm: Move[], am: Move[], c: Move) => {
+    const ctx = { classMoves: cm, aiMoves: am };
+    const { action, why } = adLearner.act(b, ctx, Math.random);
+    const next = adLearner.update(b, c, ctx);
+    return { action, why, next };
+  };
+
   const playRound = (c: Move) => {
-    const a = aiMove(opp, st.classMoves, st.aiMoves);
-    st.push(c, a);
+    if (!learner) {
+      const a = aiMove(opp, st.classMoves, st.aiMoves);
+      st.push(c, a);
+      return;
+    }
+    if (!started) clearTrail('advertising', topProbability(belief));
+    const w = learnerWeek(belief, st.classMoves, st.aiMoves, c);
+    saveBelief('advertising', w.next, topProbability(w.next));
+    setLastWhy(w.why);
+    st.push(c, w.action);
   };
 
   const autoplay = (id: string) => {
     const s = strategyById(id);
     const cm = [...st.classMoves];
     const am = [...st.aiMoves];
+    let b = belief;
+    if (learner && !started) clearTrail('advertising', topProbability(b));
     while (cm.length < ROUNDS) {
       const c = s.move({ mine: cm, theirs: am }, Math.random);
-      const a = aiMove(opp, cm, am);
+      let a: Move;
+      if (learner) {
+        const w = learnerWeek(b, cm, am, c);
+        a = w.action;
+        b = w.next;
+        saveBelief('advertising', b, topProbability(b));
+        setLastWhy(w.why);
+      } else a = aiMove(opp, cm, am);
       cm.push(c);
       am.push(a);
       st.push(c, a);
     }
   };
+
+  const chart = (
+    <div className="card">
+      <div className="label mb-2">Cumulative profit</div>
+      <CumulativeChart a={st.classMoves} b={st.aiMoves} nameA="Brew Theory (class)" nameB={oppName} />
+    </div>
+  );
 
   return (
     <div>
@@ -65,7 +113,21 @@ export function AdPlay({ st, accent }: { st: AdState; accent: string }) {
         </div>
       </Panel>
 
-      {!started && (
+      <div className="mb-6">
+        <OpponentToggle
+          value={slot.opponent}
+          locked={started}
+          onChange={(o) => {
+            setRival('advertising', o);
+            if (o === 'learner') setMystery(false);
+          }}
+        />
+        {learner && !started && (
+          <p className="mt-2 text-lg text-ink-3">Bean There is the Learner, so there is no playbook to pick, and the Mystery rival and its guessing bonus are off: they apply to fixed strategies only.</p>
+        )}
+      </div>
+
+      {!started && !learner && (
         <div className="card mb-6">
           <div className="label mb-3">Presenter: pick the rival’s playbook</div>
           <div className="flex flex-wrap gap-2">
@@ -128,8 +190,17 @@ export function AdPlay({ st, accent }: { st: AdState; accent: string }) {
                   </span>
                 </div>
               )}
-              <div className="text-2xl">The rival was {opp.name}.</div>
-              <p className="text-lg text-ink-2">{opp.description}</p>
+              {learner ? (
+                <>
+                  <div className="text-2xl">The rival was the Learner.</div>
+                  <p className="text-lg text-ink-2">{adLearner.describe(belief, { classMoves: st.classMoves, aiMoves: st.aiMoves }).headline}</p>
+                </>
+              ) : (
+                <>
+                  <div className="text-2xl">The rival was {opp.name}.</div>
+                  <p className="text-lg text-ink-2">{opp.description}</p>
+                </>
+              )}
             </div>
           )}
           {last && (
@@ -157,10 +228,26 @@ export function AdPlay({ st, accent }: { st: AdState; accent: string }) {
             </div>
           )}
         </div>
-        <div className="card">
-          <div className="label mb-2">Cumulative profit</div>
-          <CumulativeChart a={st.classMoves} b={st.aiMoves} nameA="Brew Theory (class)" nameB={oppName} />
-        </div>
+        {learner ? (
+          <div className="space-y-6">
+            <MindPanel
+              character="Bean There (Shop B)"
+              description={adLearner.describe(belief, { classMoves: st.classMoves, aiMoves: st.aiMoves })}
+              why={lastWhy}
+              nextWhy={planned ? `It will ${planned.action === 'A' ? 'advertise' : 'save'} this week.` : null}
+              onWipe={() => {
+                wipeBelief('advertising');
+                setLastWhy(null);
+              }}
+              trail={slot.trail}
+              trailLabel="how sure it is of its top guess"
+              showChart={done}
+            />
+            {chart}
+          </div>
+        ) : (
+          chart
+        )}
       </div>
       <div className="card mt-6">
         <TallyGrid a={st.classMoves} b={st.aiMoves} nameA="Brew Theory" nameB={hidden ? 'Rival' : 'Bean There'} />
