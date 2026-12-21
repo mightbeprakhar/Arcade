@@ -8,6 +8,8 @@ import { SERIES, axis, grid, legend, tooltip } from '../../components/chartTheme
 import { num } from '../../components/texfmt';
 import { useBuildSteps } from '../../state/presenter';
 import { PD, ROUNDS, cooperateValue, defectValue, grimDeltaThreshold, solveStageGame } from '../../engine/advertising';
+import { OpenInLab } from '../../components/OpenInLab';
+import { labLinks } from '../../engine/lab/fromArcade';
 
 const LAYERS = ['Stage game', 'Best responses', 'Nash equilibrium'];
 
@@ -103,6 +105,7 @@ export function AdSolve({ accent }: { accent: string }) {
       <div className="mt-6">
         <NextStageButton label="Run the tournament" />
       </div>
+      <OpenInLab to={labLinks.advertising()} note="One round of this game as a matrix in the Lab: dominance, IESDS and the Pareto check, worked out step by step." />
     </div>
   );
 }

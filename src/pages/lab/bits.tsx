@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Fraction } from '../../engine/lab/fraction';
 import { BLUE, GOLD, RED } from '../../components/ui';
 
@@ -59,4 +59,50 @@ export function Steps({ steps }: { steps: { text: string }[] }) {
 export function Note({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' | 'error' }) {
   const cls = tone === 'error' ? 'bg-red text-black' : tone === 'warn' ? 'bg-gold text-black' : 'bg-cream text-paperink';
   return <p className={`border-4 border-black px-4 py-3 text-lg leading-snug shadow-hard-sm ${cls}`}>{children}</p>;
+}
+
+/**
+ * Copies text to the clipboard and says so. If the browser refuses (no permission, old browser,
+ * plain http), the text appears in a box instead so it can be copied by hand.
+ */
+export function CopyButton({ label, text, disabled = false, ghost = true }: { label: string; text: () => string; disabled?: boolean; ghost?: boolean }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [shown, setShown] = useState('');
+  useEffect(() => {
+    if (state !== 'copied') return;
+    const t = setTimeout(() => setState('idle'), 2000);
+    return () => clearTimeout(t);
+  }, [state]);
+  const copy = async () => {
+    const value = text();
+    setShown(value);
+    try {
+      await navigator.clipboard.writeText(value);
+      setState('copied');
+    } catch {
+      setState('failed');
+    }
+  };
+  return (
+    <div className="contents">
+      <button className={ghost ? 'btn-ghost' : 'btn-primary'} disabled={disabled} onClick={copy}>
+        {state === 'copied' ? 'COPIED' : label}
+      </button>
+      <span className="sr-only" aria-live="polite">
+        {state === 'copied' ? 'Copied to the clipboard' : ''}
+      </span>
+      {state === 'failed' && (
+        <label className="block w-full">
+          <span className="text-lg text-gold">The browser would not copy automatically. Select this and copy it yourself:</span>
+          <textarea
+            readOnly
+            value={shown}
+            rows={Math.min(12, shown.split('\n').length + 1)}
+            onFocus={(e) => e.currentTarget.select()}
+            className="mt-2 block w-full border-4 border-black bg-deep p-2 font-mono text-lg text-ink"
+          />
+        </label>
+      )}
+    </div>
+  );
 }

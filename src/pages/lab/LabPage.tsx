@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { analyzeNormal, draftFromPreset, parseDraft, type Analysis, type NormalDraft } from '../../engine/lab/analyze';
 import { presetById } from '../../engine/lab/presets';
 import type { Game } from '../../engine/lab/normalForm';
-import { Note } from './bits';
+import { latexReport } from '../../engine/lab/latex';
+import { decodeShare, shareHref } from '../../engine/lab/share';
+import { CopyButton, Note } from './bits';
 import { ExtensiveTab } from './ExtensiveTab';
 import { NormalEditor } from './NormalEditor';
 import { NormalSolution } from './NormalSolution';
@@ -12,13 +14,17 @@ const START_PRESET = 'pd';
 
 /** The Game Lab: type in any two-player game and get the full, exact, step-by-step solution. */
 export default function LabPage() {
-  const [draft, setDraft] = useState<NormalDraft>(() => draftFromPreset(presetById(START_PRESET)!));
-  const [presetId, setPresetId] = useState(START_PRESET);
+  // A share link (/lab?g=...) opens that exact game, already solved. Read once, when the page opens.
+  const [params] = useSearchParams();
+  const [shared] = useState(() => decodeShare(params.get('g')));
+  const badLink = params.has('g') && shared === null;
+  const [draft, setDraft] = useState<NormalDraft>(() => (shared?.kind === 'normal' ? shared.draft : draftFromPreset(presetById(START_PRESET)!)));
+  const [presetId, setPresetId] = useState(shared?.kind === 'normal' ? 'custom' : START_PRESET);
   const [attempted, setAttempted] = useState(false);
   const [solved, setSolved] = useState<{ analysis: Analysis; key: string; players: [string, string] } | null>(null);
   const solutionRef = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<'normal' | 'tree'>('normal');
-  const [pendingSolve, setPendingSolve] = useState(false);
+  const [tab, setTab] = useState<'normal' | 'tree'>(shared?.kind === 'tree' ? 'tree' : 'normal');
+  const [pendingSolve, setPendingSolve] = useState<false | 'scroll' | 'quiet'>(shared?.kind === 'normal' ? 'quiet' : false);
 
   useEffect(() => {
     document.title = 'Game Lab · Game Theory Arcade';
@@ -35,20 +41,20 @@ export default function LabPage() {
     setDraft({ players, rows: [...g.rowNames], cols: [...g.colNames], cells: g.payoffs.map((row) => row.map(([a, b]) => [a.toString(), b.toString()] as [string, string])) });
     setPresetId('custom');
     setTab('normal');
-    setPendingSolve(true);
+    setPendingSolve('scroll');
   };
   useEffect(() => {
     if (!pendingSolve) return;
     setPendingSolve(false);
-    solve();
+    solve(pendingSolve === 'scroll');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingSolve]);
 
-  const solve = () => {
+  const solve = (scroll = true) => {
     setAttempted(true);
     if (!parsed.ok) return;
     setSolved({ analysis: analyzeNormal(parsed.game), key: draftKey, players: [draft.players[0].trim() || 'Row', draft.players[1].trim() || 'Column'] });
-    requestAnimationFrame(() => solutionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (scroll) requestAnimationFrame(() => solutionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   return (
@@ -64,6 +70,13 @@ export default function LabPage() {
             working: best responses, dominance, Pareto efficiency, security levels and backward induction.
           </p>
         </header>
+
+        {badLink && <Note tone="warn">That share link is broken or cut short, so the Lab opened with its usual example. Ask for the link again, copied in full.</Note>}
+        {shared && (
+          <Note>
+            Opened from a link: this is the game that was shared{shared.kind === 'tree' ? ' (a game tree)' : ''}, already solved. Change anything you like; the link itself stays as it was.
+          </Note>
+        )}
 
         <div role="tablist" aria-label="Kind of game" className="flex flex-wrap gap-4">
           {(
@@ -103,9 +116,15 @@ export default function LabPage() {
             />
             {attempted && !parsed.ok && <Note tone="error">{parsed.message}</Note>}
             <div className="flex flex-wrap items-center gap-4">
-              <button className="btn-primary" onClick={solve}>
+              <button className="btn-primary" onClick={() => solve()}>
                 SOLVE ▶
               </button>
+              <CopyButton label="COPY SHARE LINK" text={() => window.location.origin + shareHref({ kind: 'normal', draft })} />
+              <CopyButton
+                label="COPY AS LATEX"
+                disabled={!solved || stale}
+                text={() => (solved ? latexReport(solved.analysis.game, solved.players, solved.analysis.mixed.result.equilibria) : '')}
+              />
               {stale && <span className="text-lg text-gold">The game has changed since the last solve. Press Solve again.</span>}
             </div>
           </section>
@@ -120,7 +139,7 @@ export default function LabPage() {
         </div>
 
         <div role="tabpanel" hidden={tab !== 'tree'}>
-          <ExtensiveTab onOpenNormal={openNormal} />
+          <ExtensiveTab onOpenNormal={openNormal} initial={shared?.kind === 'tree' ? shared.draft : undefined} />
         </div>
       </div>
     </div>

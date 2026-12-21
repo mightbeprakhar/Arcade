@@ -6,6 +6,8 @@ import { SectionTitle, Slider, Stat } from '../../components/ui';
 import { NextStageButton } from '../../components/GameShell';
 import { useBuildSteps } from '../../state/presenter';
 import { PIE, STEP, fehrSchmidtThreshold, fehrSchmidtUtility, bestOfferAgainst, spne } from '../../engine/ultimatum';
+import { OpenInLab } from '../../components/OpenInLab';
+import { labLinks } from '../../engine/lab/fromArcade';
 
 const k = (n: number) => `${n / 1000}k`;
 const r = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
@@ -113,6 +115,7 @@ export function UltSolve() {
       <div className="mt-6">
         <NextStageButton label="SIMULATE" />
       </div>
+      <OpenInLab to={labLinks.ultimatum()} note="The whole game as a tree in the Lab (all 11 offers), solved by backward induction: both SPNEs appear." />
     </div>
   );
 }

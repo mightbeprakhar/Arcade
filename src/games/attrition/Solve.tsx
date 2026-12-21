@@ -8,6 +8,8 @@ import { SERIES, axis, grid, legend, tooltip } from '../../components/chartTheme
 import { num } from '../../components/texfmt';
 import { ATTRITION, asymmetricHazards, curves, solveSymmetric } from '../../engine/attrition';
 import type { AttState } from './AttritionGame';
+import { OpenInLab } from '../../components/OpenInLab';
+import { attritionLabNote, labLinks } from '../../engine/lab/fromArcade';
 
 export function AttSolve({ st }: { st: AttState }) {
   const { V, c } = ATTRITION;
@@ -101,6 +103,7 @@ export function AttSolve({ st }: { st: AttState }) {
       <div className="mt-6">
         <NextStageButton label="SIMULATE" />
       </div>
+      <OpenInLab to={labLinks.attrition()} note={attritionLabNote()} />
     </div>
   );
 }

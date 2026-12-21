@@ -7,6 +7,8 @@ import { num } from '../../components/texfmt';
 import { useBuildSteps } from '../../state/presenter';
 import { STARTUP, certaintyEquivalent, leafPayoff, utility } from '../../engine/startup';
 import type { StartupState } from './StartupGame';
+import { OpenInLab } from '../../components/OpenInLab';
+import { labLinks } from '../../engine/lab/fromArcade';
 
 const STEPS = ['The game tree', 'Incumbent’s best replies', 'Nature’s expected value', 'Startup decides'];
 
@@ -139,6 +141,7 @@ export function StartupSolve({ st }: { st: StartupState }) {
       <div className="mt-6">
         <NextStageButton label="SIMULATE" />
       </div>
+      <OpenInLab to={labLinks.startup(st.p, st.credible)} note="This tree in the Lab, with your probability and threat setting, plus its strategic form and the Nash equilibria that are not subgame perfect." />
     </div>
   );
 }

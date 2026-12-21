@@ -5,7 +5,9 @@ import { countNodes, draftLeaf, parseTreeDraft, toDraft, type TreeDraft } from '
 import { MAX_STRATS } from '../../engine/lab/analyze';
 import { pureNash, type Game } from '../../engine/lab/normalForm';
 import { TREE_PRESETS, treePresetById } from '../../engine/lab/treePresets';
-import { COL, Note, Panel, ROW, Steps } from './bits';
+import { COL, CopyButton, Note, Panel, ROW, Steps } from './bits';
+import { latexTreeReport } from '../../engine/lab/latex';
+import { shareHref } from '../../engine/lab/share';
 import { LabMatrix } from './LabMatrix';
 import { TreeEditor, drawable, playerColors } from './TreeEditor';
 
@@ -23,9 +25,9 @@ const blankTree = (): TreeDraft => ({
 type Solved = { tree: Tree; bi: BackwardInduction; key: string; nf: NormalFormOf | null; nfError: string | null };
 
 /** Sequential games: build a tree, then watch backward induction solve it from the leaves up. */
-export function ExtensiveTab({ onOpenNormal }: { onOpenNormal: (g: Game, players: [string, string]) => void }) {
-  const [draft, setDraft] = useState<TreeDraft>(() => toDraft(treePresetById(START)!.build()));
-  const [presetId, setPresetId] = useState(START);
+export function ExtensiveTab({ onOpenNormal, initial }: { onOpenNormal: (g: Game, players: [string, string]) => void; initial?: TreeDraft }) {
+  const [draft, setDraft] = useState<TreeDraft>(() => initial ?? toDraft(treePresetById(START)!.build()));
+  const [presetId, setPresetId] = useState(initial ? 'custom' : START);
   const [attempted, setAttempted] = useState(false);
   const [solved, setSolved] = useState<Solved | null>(null);
   const [step, setStep] = useState(0);
@@ -46,7 +48,13 @@ export function ExtensiveTab({ onOpenNormal }: { onOpenNormal: (g: Game, players
     return () => clearTimeout(t);
   }, [playing, step, total]);
 
-  const solve = () => {
+  // A shared link opens already solved.
+  useEffect(() => {
+    if (initial) solve(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const solve = (scroll = true) => {
     setAttempted(true);
     if (!parsed.ok) return;
     const tree = parsed.tree;
@@ -61,7 +69,7 @@ export function ExtensiveTab({ onOpenNormal }: { onOpenNormal: (g: Game, players
     setSolved({ tree, bi, key, nf, nfError });
     setStep(0);
     setPlaying(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-    requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (scroll) requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   // What the drawing shows at this point of the animation.
@@ -159,9 +167,10 @@ export function ExtensiveTab({ onOpenNormal }: { onOpenNormal: (g: Game, players
         </div>
         {attempted && !parsed.ok && <Note tone="error">{parsed.message}</Note>}
         <div className="flex flex-wrap items-center gap-4">
-          <button className="btn-primary" onClick={solve}>
+          <button className="btn-primary" onClick={() => solve()}>
             SOLVE BY BACKWARD INDUCTION ▶
           </button>
+          <CopyButton label="COPY SHARE LINK" text={() => window.location.origin + shareHref({ kind: 'tree', draft })} />
           {stale && <span className="text-lg text-gold">The tree has changed since the last solve. Press Solve again.</span>}
         </div>
       </section>
@@ -265,6 +274,9 @@ function NormalView({ tree, bi, nf, onOpenNormal }: { tree: Tree; bi: BackwardIn
             : [{ text: 'Every pure Nash equilibrium here is also subgame perfect.' }]),
         ]}
       />
+      <div className="flex flex-wrap items-center gap-4">
+        <CopyButton label="COPY AS LATEX" text={() => latexTreeReport(nf.game, tree.players, sp)} />
+      </div>
       {fits ? (
         <button className="btn-ghost" onClick={() => onOpenNormal(nf.game, tree.players)}>
           OPEN IN THE NORMAL-FORM TAB ▶

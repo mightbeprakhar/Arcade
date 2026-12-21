@@ -5,6 +5,7 @@ import { beatNashFor, clearAllResults, pointsFor, usePredictions, useResults } f
 import { usePresenter, toggleFullscreen } from '../state/presenter';
 import { ArcadeCabinet, PAINT } from './hub/ArcadeCabinet';
 import { Cabinet3D } from './hub/Cabinet3D';
+import { LAB_PAINT, LabBench } from './hub/LabBench';
 import { FitWidth } from '../components/FitWidth';
 import { BackgroundFx, DicePoster, NeonOpen, StringLights } from './hub/Decor';
 
@@ -102,6 +103,11 @@ function HighScores({ played, total, rows }: { played: number; total: number; ro
   );
 }
 
+/** Seven machines (five games, high scores, the Lab): position from the centre of the row, scaled so the
+ *  end machines turn exactly as far as they did in a row of six (k = ±2.5). */
+const MACHINES = 7;
+const kAt = (i: number) => ((i - (MACHINES - 1) / 2) * 2.5) / ((MACHINES - 1) / 2);
+
 export default function Hub() {
   const results = useResults();
   const preds = usePredictions();
@@ -137,6 +143,9 @@ export default function Hub() {
             <Link to={GAMES[0].path} className="btn-primary">
               PRESS START ▶
             </Link>
+            <Link to="/lab" className="btn-ghost">
+              GAME LAB
+            </Link>
             <button
               className="btn-ghost"
               onClick={() => {
@@ -151,7 +160,7 @@ export default function Hub() {
           </div>
         </header>
 
-        {/* The arcade floor: wall with string lights and a neon sign, six machines, a checkered floor. */}
+        {/* The arcade floor: wall with string lights and a neon sign, seven machines, a checkered floor. */}
         <section className="relative mt-16 overflow-hidden border-4 border-black bg-[#2b1d63] shadow-hard" aria-label="Choose a game">
           <StringLights />
           <div className="absolute left-1/2 top-12 hidden -translate-x-1/2 sm:block">
@@ -168,13 +177,13 @@ export default function Hub() {
           </div>
           <div className="relative px-4 pb-8 pt-24 sm:px-6 lg:px-12">
             <h2 className="mb-6 text-sm text-ink-2">CHOOSE A GAME</h2>
-            <div className="arcade-row flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 lg:grid lg:grid-cols-6 lg:overflow-visible lg:pb-0">
+            <div className="arcade-row flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 lg:grid lg:grid-cols-7 lg:overflow-visible lg:pb-0">
               {GAMES.map((g, i) => {
                 const r = results[g.id];
                 const pts = pointsFor(g.id, results, preds);
                 return (
                   <div key={g.id} className="w-[200px] shrink-0 snap-start lg:w-auto">
-                    <Cabinet3D k={i - GAMES.length / 2} paint={PAINT[g.id]}>
+                    <Cabinet3D k={kAt(i)} paint={PAINT[g.id]}>
                     <ArcadeCabinet
                       only={g.id}
                       badge={
@@ -192,10 +201,16 @@ export default function Hub() {
                 );
               })}
               <div className="w-[200px] shrink-0 snap-start lg:w-auto">
-                <Cabinet3D k={GAMES.length / 2} paint={{ side: '#a32a8a', trim: '#ffb3ef', body: '#ff4fd8' }}>
+                <Cabinet3D k={kAt(GAMES.length)} paint={{ side: '#a32a8a', trim: '#ffb3ef', body: '#ff4fd8' }}>
                   <HighScores played={played} total={total} rows={rows} />
                 </Cabinet3D>
                 <p className="mt-3 text-center text-base text-ink-2">Humans vs Nash: the closing screen</p>
+              </div>
+              <div className="w-[200px] shrink-0 snap-start lg:w-auto">
+                <Cabinet3D k={kAt(GAMES.length + 1)} paint={LAB_PAINT}>
+                  <LabBench />
+                </Cabinet3D>
+                <p className="mt-3 text-center text-base text-ink-2">Game Lab: type in any game and solve it</p>
               </div>
             </div>
           </div>

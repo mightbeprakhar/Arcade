@@ -8,6 +8,8 @@ import { Narration } from '../../components/comic';
 import type { ChickenSolution } from '../../engine/chicken';
 import type { ChickenState } from './ChickenGame';
 import { BRPlot } from './BRPlot';
+import { OpenInLab } from '../../components/OpenInLab';
+import { labLinks } from '../../engine/lab/fromArcade';
 
 const LAYERS = ['The payoff matrix', 'Underline best responses', 'Pure Nash equilibria', 'Mixed-strategy equilibrium'];
 /** Plain-language narration for each layer, so the class can follow without the maths. */
@@ -111,6 +113,7 @@ export function ChickenSolve({ st, sol, accent }: { st: ChickenState; sol: Chick
       <div className="mt-6">
         <NextStageButton label="Simulate" />
       </div>
+      <OpenInLab to={labLinks.chicken(st.asymmetric)} note="The same matrix, solved in full in the Lab: every equilibrium as an exact fraction, with the working." />
     </div>
   );
 }
