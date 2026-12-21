@@ -195,14 +195,18 @@ export class Fraction {
     for (const x of xs) s = s.add(x);
     return s;
   }
-  static max(first: FractionLike, ...rest: FractionLike[]): Fraction {
-    let m = Fraction.from(first);
-    for (const x of rest) if (Fraction.from(x).gt(m)) m = Fraction.from(x);
+  /** Largest of one or more values. */
+  static max(...xs: FractionLike[]): Fraction {
+    if (!xs.length) throw new RangeError('Fraction.max of nothing');
+    let m = Fraction.from(xs[0]);
+    for (const x of xs) if (Fraction.from(x).gt(m)) m = Fraction.from(x);
     return m;
   }
-  static min(first: FractionLike, ...rest: FractionLike[]): Fraction {
-    let m = Fraction.from(first);
-    for (const x of rest) if (Fraction.from(x).lt(m)) m = Fraction.from(x);
+  /** Smallest of one or more values. */
+  static min(...xs: FractionLike[]): Fraction {
+    if (!xs.length) throw new RangeError('Fraction.min of nothing');
+    let m = Fraction.from(xs[0]);
+    for (const x of xs) if (Fraction.from(x).lt(m)) m = Fraction.from(x);
     return m;
   }
 }

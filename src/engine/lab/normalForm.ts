@@ -1,4 +1,5 @@
 import { Fraction, type FractionLike } from './fraction';
+import { solve as solveSquare } from './linalg';
 
 /*
  * Two-player normal-form games of any size (the Lab allows 2–6 strategies each), solved exactly.
@@ -294,4 +295,347 @@ export function verifyNash(g: Game, p: Fraction[], q: Fraction[]): Verification 
 /** A pure strategy as a probability vector. */
 export function pureMix(k: number, i: number): Fraction[] {
   return range(k).map((j) => (j === i ? Fraction.ONE : Fraction.ZERO));
+}
+
+/* ---------------- mixed Nash equilibria by support enumeration ---------------- */
+
+export type Equilibrium = {
+  /** Row's probabilities over all row strategies */
+  p: Fraction[];
+  /** Column's probabilities over all column strategies */
+  q: Fraction[];
+  rowValue: Fraction;
+  colValue: Fraction;
+  rowSupport: number[];
+  colSupport: number[];
+  pure: boolean;
+  /** how it was derived: the indifference equations and their solution, line by line */
+  derivation: Step[];
+};
+
+export type MixedNashResult = { equilibria: Equilibrium[]; degenerate: boolean; supportPairsChecked: number };
+
+export const DEGENERATE_NOTE =
+  'This game is degenerate: it may have infinitely many equilibria (a whole range). The equilibria listed are the isolated ones found.';
+
+function subsets(n: number, k: number): number[][] {
+  const out: number[][] = [];
+  const pick = (start: number, acc: number[]) => {
+    if (acc.length === k) return void out.push([...acc]);
+    for (let i = start; i < n; i++) pick(i + 1, [...acc, i]);
+  };
+  pick(0, []);
+  return out;
+}
+
+/** Escapes a strategy name for KaTeX \text{…}. */
+export function latexText(s: string): string {
+  return s.replace(/[\\{}$&#^_%~]/g, (ch) => (ch === '\\' ? '\\textbackslash{}' : ch === '~' ? '\\textasciitilde{}' : ch === '^' ? '\\textasciicircum{}' : `\\${ch}`));
+}
+
+/**
+ * Solves for the opponent's mix `x` over `oppSupport` that makes `who` indifferent across `ownSupport`:
+ * for each s in ownSupport, Σ_o pay(s, o)·x_o = v, and Σ x_o = 1. Unknowns: x (k of them) and v.
+ */
+function indifference(g: Game, who: Player, ownSupport: number[], oppSupport: number[]): { x: Fraction[]; v: Fraction } | null {
+  const k = oppSupport.length;
+  const A: Fraction[][] = [];
+  const b: Fraction[] = [];
+  for (const s of ownSupport) {
+    A.push([...oppSupport.map((o) => pay(g, who, s, o)), Fraction.ONE.neg()]);
+    b.push(Fraction.ZERO);
+  }
+  A.push([...oppSupport.map(() => Fraction.ONE), Fraction.ZERO]);
+  b.push(Fraction.ONE);
+  const sol = solveSquare(A, b);
+  if (!sol) return null;
+  return { x: sol.slice(0, k), v: sol[k] };
+}
+
+
+function eqKey(p: Fraction[], q: Fraction[]) {
+  return `${p.join(',')}|${q.join(',')}`;
+}
+
+function derivationFor(g: Game, rowSupport: number[], colSupport: number[], p: Fraction[], q: Fraction[], rowValue: Fraction, colValue: Fraction): Step[] {
+  const R = (r: number) => `\\text{${latexText(g.rowNames[r])}}`;
+  const C = (c: number) => `\\text{${latexText(g.colNames[c])}}`;
+  if (rowSupport.length === 1 && colSupport.length === 1) {
+    const [r] = rowSupport;
+    const [c] = colSupport;
+    return [
+      { text: `Pure strategies: Row plays ${g.rowNames[r]} and Column plays ${g.colNames[c]}. Each is a best response to the other.` },
+      { text: 'Payoffs:', latex: `(u_R, u_C) = (${rowPay(g, r, c).toLatex()},\\ ${colPay(g, r, c).toLatex()})` },
+    ];
+  }
+  const term = (coef: Fraction, v: string) => `${coef.toLatex()}\\,${v}`;
+  const join = (ts: string[]) => ts.join(' + ').replace(/\+ -/g, '- ');
+  const qv = (c: number) => `q_{${C(c)}}`;
+  const pv = (r: number) => `p_{${R(r)}}`;
+  const steps: Step[] = [
+    { text: `Supports: Row mixes over ${names(rowSupport.map((r) => g.rowNames[r]))}; Column mixes over ${names(colSupport.map((c) => g.colNames[c]))}.` },
+    { text: "Column's mix must make Row indifferent between every strategy Row uses:" },
+    ...rowSupport.map((r) => ({ text: '', latex: `u_R(${R(r)}) = ${join(colSupport.map((c) => term(rowPay(g, r, c), qv(c))))} = v_R` })),
+    { text: 'and the probabilities add up to 1:', latex: `${colSupport.map(qv).join(' + ')} = 1` },
+    { text: 'Solving gives', latex: colSupport.map((c) => `${qv(c)} = ${q[c].toLatex()}`).join(',\\quad ') + `,\\quad v_R = ${rowValue.toLatex()}` },
+    { text: "Row's mix must make Column indifferent between every strategy Column uses:" },
+    ...colSupport.map((c) => ({ text: '', latex: `u_C(${C(c)}) = ${join(rowSupport.map((r) => term(colPay(g, r, c), pv(r))))} = v_C` })),
+    { text: 'and the probabilities add up to 1:', latex: `${rowSupport.map(pv).join(' + ')} = 1` },
+    { text: 'Solving gives', latex: rowSupport.map((r) => `${pv(r)} = ${p[r].toLatex()}`).join(',\\quad ') + `,\\quad v_C = ${colValue.toLatex()}` },
+    { text: 'Each player\u2019s mix is set by the opponent\u2019s payoffs. No strategy outside the supports pays more, so this is an equilibrium.' },
+  ];
+  const outsideR = g.rowNames.map((_, r) => r).filter((r) => !rowSupport.includes(r));
+  const outsideC = g.colNames.map((_, c) => c).filter((c) => !colSupport.includes(c));
+  if (outsideR.length || outsideC.length) {
+    const u = rowPayoffsAgainst(g, q);
+    const v = colPayoffsAgainst(g, p);
+    steps.splice(steps.length - 1, 0, {
+      text: 'Check the strategies left out:',
+      latex: [...outsideR.map((r) => `u_R(${R(r)}) = ${u[r].toLatex()} \\le ${rowValue.toLatex()}`), ...outsideC.map((c) => `u_C(${C(c)}) = ${v[c].toLatex()} \\le ${colValue.toLatex()}`)].join(',\\quad '),
+    });
+  }
+  return steps;
+}
+
+/**
+ * Support enumeration. For every pair of supports of equal size k, solve the indifference equations exactly,
+ * and keep the solution when all probabilities are ≥ 0 and no strategy outside the supports pays more.
+ * Pure equilibria come out as k = 1. Results are de-duplicated and each one is re-checked with verifyNash.
+ */
+export function mixedNash(g: Game): Solved<MixedNashResult> {
+  checkShape(g);
+  const m = g.rowNames.length;
+  const n = g.colNames.length;
+  const found = new Map<string, Equilibrium>();
+  let pairs = 0;
+  for (let k = 1; k <= Math.min(m, n); k++) {
+    const rowSets = subsets(m, k);
+    const colSets = subsets(n, k);
+    for (const I of rowSets) {
+      for (const J of colSets) {
+        pairs++;
+        const qs = indifference(g, 'row', I, J); // Column's mix makes Row indifferent
+        if (!qs || qs.x.some((x) => x.lt(0))) continue;
+        const ps = indifference(g, 'col', J, I); // Row's mix makes Column indifferent
+        if (!ps || ps.x.some((x) => x.lt(0))) continue;
+        const p = Array.from({ length: m }, () => Fraction.ZERO);
+        const q = Array.from({ length: n }, () => Fraction.ZERO);
+        I.forEach((r, i) => (p[r] = ps.x[i]));
+        J.forEach((c, j) => (q[c] = qs.x[j]));
+        const check = verifyNash(g, p, q);
+        if (!check.ok) continue;
+        const key = eqKey(p, q);
+        if (found.has(key)) continue;
+        const rowSupport = p.flatMap((x, r) => (x.isZero() ? [] : [r]));
+        const colSupport = q.flatMap((x, c) => (x.isZero() ? [] : [c]));
+        found.set(key, {
+          p,
+          q,
+          rowValue: check.rowValue,
+          colValue: check.colValue,
+          rowSupport,
+          colSupport,
+          pure: rowSupport.length === 1 && colSupport.length === 1,
+          derivation: derivationFor(g, rowSupport, colSupport, p, q, check.rowValue, check.colValue),
+        });
+      }
+    }
+  }
+  const equilibria = [...found.values()].sort((a, b) => Number(b.pure) - Number(a.pure) || a.rowSupport.length - b.rowSupport.length);
+  const degenerate = isDegenerate(g, equilibria);
+  const nPure = equilibria.filter((e) => e.pure).length;
+  const steps: Step[] = [
+    { text: `Checked all ${pairs} pairs of equal-size supports (sizes 1 to ${Math.min(m, n)}), solving the indifference equations exactly for each.` },
+    { text: `Found ${equilibria.length} equilibri${equilibria.length === 1 ? 'um' : 'a'}: ${nPure} pure and ${equilibria.length - nPure} mixed.` },
+  ];
+  if (degenerate) steps.push({ text: DEGENERATE_NOTE });
+  return { result: { equilibria, degenerate, supportPairsChecked: pairs }, steps };
+}
+
+/**
+ * A game is degenerate when some mixed strategy has more pure best responses than the size of its support.
+ * We test the cases that show up in practice: a pure strategy with more than one best response,
+ * and an equilibrium where a strategy outside a player's support ties with the equilibrium payoff.
+ */
+export function isDegenerate(g: Game, equilibria?: Equilibrium[]): boolean {
+  const br = bestResponses(g).result;
+  if (br.row.some((x) => x.length > 1) || br.col.some((x) => x.length > 1)) return true;
+  const eqs = equilibria ?? mixedNash(g).result.equilibria;
+  return eqs.some((e) => {
+    const u = rowPayoffsAgainst(g, e.q);
+    const v = colPayoffsAgainst(g, e.p);
+    return u.filter((x) => x.eq(e.rowValue)).length > e.rowSupport.length || v.filter((x) => x.eq(e.colValue)).length > e.colSupport.length;
+  });
+}
+
+/* ---------------- Pareto efficiency ---------------- */
+
+export function paretoEfficient(g: Game): Solved<Cell[]> {
+  checkShape(g);
+  const cells: Cell[] = [];
+  const steps: Step[] = [];
+  g.rowNames.forEach((_, r) =>
+    g.colNames.forEach((_, c) => {
+      const [x, y] = g.payoffs[r][c];
+      let by: Cell | null = null;
+      g.payoffs.forEach((row, r2) =>
+        row.forEach(([a, b], c2) => {
+          if (!by && a.gte(x) && b.gte(y) && (a.gt(x) || b.gt(y))) by = { r: r2, c: c2 };
+        }),
+      );
+      const label = `(${g.rowNames[r]}, ${g.colNames[c]})`;
+      if (by) {
+        const d = by as Cell;
+        steps.push({ text: `${label} with (${x}, ${y}) is Pareto dominated by (${g.rowNames[d.r]}, ${g.colNames[d.c]}) with (${rowPay(g, d.r, d.c)}, ${colPay(g, d.r, d.c)}).` });
+      } else cells.push({ r, c });
+    }),
+  );
+  steps.push({ text: `Pareto efficient outcomes (no other cell is at least as good for both and better for one): ${cells.map((x) => `(${g.rowNames[x.r]}, ${g.colNames[x.c]})`).join(', ')}.` });
+  return { result: cells, steps };
+}
+
+/* ---------------- security levels and zero-sum value ---------------- */
+
+export type Security = {
+  row: { strategies: number[]; value: Fraction };
+  col: { strategies: number[]; value: Fraction };
+  /** set when row + column payoffs are the same constant in every cell */
+  zeroSum: null | { constant: Fraction; value: Fraction; optimal: { p: Fraction[]; q: Fraction[] }[] };
+};
+
+export function constantSum(g: Game): Fraction | null {
+  const k = g.payoffs[0][0][0].add(g.payoffs[0][0][1]);
+  return g.payoffs.every((row) => row.every(([a, b]) => a.add(b).eq(k))) ? k : null;
+}
+
+export function securityLevels(g: Game, equilibria?: Equilibrium[]): Solved<Security> {
+  checkShape(g);
+  const rows = g.rowNames.map((_, r) => r);
+  const cols = g.colNames.map((_, c) => c);
+  const rowWorst = rows.map((r) => Fraction.min(...cols.map((c) => rowPay(g, r, c))));
+  const colWorst = cols.map((c) => Fraction.min(...rows.map((r) => colPay(g, r, c))));
+  const rv = Fraction.max(...rowWorst);
+  const cv = Fraction.max(...colWorst);
+  const row = { strategies: rows.filter((r) => rowWorst[r].eq(rv)), value: rv };
+  const col = { strategies: cols.filter((c) => colWorst[c].eq(cv)), value: cv };
+  const steps: Step[] = [
+    { text: `Row's worst case for each strategy: ${rows.map((r) => `${g.rowNames[r]} → ${rowWorst[r]}`).join(', ')}. Maximin: ${names(row.strategies.map((r) => g.rowNames[r]))}, guaranteeing ${rv}.` },
+    { text: `Column's worst case for each strategy: ${cols.map((c) => `${g.colNames[c]} → ${colWorst[c]}`).join(', ')}. Maximin: ${names(col.strategies.map((c) => g.colNames[c]))}, guaranteeing ${cv}.` },
+  ];
+  const k = constantSum(g);
+  let zeroSum: Security['zeroSum'] = null;
+  if (k) {
+    const eqs = equilibria ?? mixedNash(g).result.equilibria;
+    if (eqs.length) {
+      const value = eqs[0].rowValue;
+      zeroSum = { constant: k, value, optimal: eqs.map((e) => ({ p: e.p, q: e.q })) };
+      steps.push({
+        text: `${k.isZero() ? 'Zero-sum' : `Constant-sum (every cell adds up to ${k})`}: by the minimax theorem the game has a value. Row can guarantee ${value.toDisplay()} and Column can hold Row to it, using the equilibrium mixes as optimal strategies.`,
+      });
+      if (value.gt(rv)) steps.push({ text: `Mixing raises Row's guarantee from ${rv} (best pure strategy) to ${value.toDisplay()}.` });
+    }
+  }
+  return { result: { row, col, zeroSum }, steps };
+}
+
+/* ---------------- risk dominance (2 × 2) ---------------- */
+
+export type RiskDominance = { cells: [Cell, Cell]; products: [Fraction, Fraction]; dominant: Cell | null };
+
+/** Harsanyi–Selten Nash product of a strict pure equilibrium in a 2 × 2 game: the product of the two deviation losses (as in bimatrix.ts). */
+export function nashProduct(g: Game, cell: Cell): Fraction {
+  const or = 1 - cell.r;
+  const oc = 1 - cell.c;
+  const rowLoss = rowPay(g, cell.r, cell.c).sub(rowPay(g, or, cell.c));
+  const colLoss = colPay(g, cell.r, cell.c).sub(colPay(g, cell.r, oc));
+  return rowLoss.mul(colLoss);
+}
+
+/** For 2 × 2 games with exactly two strict pure equilibria; null otherwise. */
+export function riskDominance(g: Game): Solved<RiskDominance | null> {
+  if (g.rowNames.length !== 2 || g.colNames.length !== 2) return { result: null, steps: [{ text: 'Risk dominance is defined here for 2 × 2 games only.' }] };
+  const br = bestResponses(g).result;
+  const strict = pureNash(g).result.filter((x) => br.row[x.c].length === 1 && br.col[x.r].length === 1);
+  if (strict.length !== 2) return { result: null, steps: [{ text: 'Risk dominance compares two strict pure equilibria; this game does not have exactly two.' }] };
+  const cells = strict as [Cell, Cell];
+  const products = cells.map((x) => nashProduct(g, x)) as [Fraction, Fraction];
+  const cmp = products[0].cmp(products[1]);
+  const dominant = cmp === 0 ? null : cmp > 0 ? cells[0] : cells[1];
+  const label = (x: Cell) => `(${g.rowNames[x.r]}, ${g.colNames[x.c]})`;
+  const steps: Step[] = [
+    { text: 'Nash product of an equilibrium = (what Row loses by deviating) × (what Column loses by deviating). The bigger product is the safer equilibrium.' },
+    ...cells.map((x, i) => ({ text: `${label(x)}: Nash product ${products[i]}.` })),
+    { text: dominant ? `${label(dominant)} is risk dominant.` : 'The products are equal, so neither equilibrium risk-dominates.' },
+  ];
+  return { result: { cells, products, dominant }, steps };
+}
+
+/* ---------------- classification of well-known shapes ---------------- */
+
+/**
+ * Labels the game when it matches a classic shape. 2 × 2 shapes are checked ordinally for each player separately,
+ * under every relabelling of who's "cooperate" strategy is which, so asymmetric versions (like Truck vs Car) are recognised.
+ */
+export function classify(g: Game): Solved<string[]> {
+  checkShape(g);
+  const labels: string[] = [];
+  const steps: Step[] = [];
+  const k = constantSum(g);
+  const is22 = g.rowNames.length === 2 && g.colNames.length === 2;
+  if (is22) {
+    const pure = pureNash(g).result;
+    // For each choice of which strategy is "C" (cooperate / swerve / stag) for each player:
+    // Row's ordinal payoffs T = A[D][C], R = A[C][C], P = A[D][D], S = A[C][D]; likewise for Column.
+    const shapes = (cr: number, cc: number) => {
+      const dr = 1 - cr;
+      const dc = 1 - cc;
+      const rowP = { T: rowPay(g, dr, cc), R: rowPay(g, cr, cc), P: rowPay(g, dr, dc), S: rowPay(g, cr, dc) };
+      const colP = { T: colPay(g, cr, dc), R: colPay(g, cr, cc), P: colPay(g, dr, dc), S: colPay(g, dr, cc) };
+      const both = (f: (x: typeof rowP) => boolean) => f(rowP) && f(colP);
+      return {
+        pd: both((x) => x.T.gt(x.R) && x.R.gt(x.P) && x.P.gt(x.S)),
+        chicken: both((x) => x.T.gt(x.R) && x.R.gt(x.S) && x.S.gt(x.P)),
+        stag: both((x) => x.R.gt(x.T) && x.T.gte(x.P) && x.P.gt(x.S)),
+      };
+    };
+    const found = { pd: false, chicken: false, stag: false };
+    for (const cr of [0, 1]) for (const cc of [0, 1]) for (const [key, v] of Object.entries(shapes(cr, cc))) if (v) found[key as keyof typeof found] = true;
+    if (found.pd) {
+      labels.push('Prisoner’s Dilemma');
+      steps.push({ text: "Prisoner's Dilemma: each player ranks Temptation > Reward > Punishment > Sucker, so defecting is dominant, yet mutual cooperation is better for both." });
+    }
+    if (found.chicken) {
+      labels.push('Chicken / Hawk–Dove');
+      steps.push({ text: 'Chicken / Hawk–Dove: each player ranks Temptation > Reward > Sucker > Punishment. The worst outcome is both being aggressive, so the pure equilibria are the two where one backs down.' });
+    }
+    if (found.stag) {
+      labels.push('Stag Hunt');
+      steps.push({ text: 'Stag Hunt: cooperating together pays most (Reward > Temptation ≥ Punishment > Sucker), but cooperating alone pays least. Two pure equilibria: the efficient one and the safe one.' });
+    }
+    if (k && pure.length === 0) {
+      labels.push('Matching Pennies');
+      steps.push({ text: 'Matching Pennies: strictly competitive with no pure equilibrium, so both players must randomise.' });
+    }
+    if (!found.chicken && !found.stag && pure.length === 2) {
+      const [a, b] = pure;
+      const sameDiagonal = a.r !== b.r && a.c !== b.c;
+      if (sameDiagonal) {
+        const rowPref = rowPay(g, a.r, a.c).cmp(rowPay(g, b.r, b.c));
+        const colPref = colPay(g, a.r, a.c).cmp(colPay(g, b.r, b.c));
+        if (rowPref * colPref < 0) {
+          labels.push('Battle of the Sexes');
+          steps.push({ text: 'Battle of the Sexes: both want to coordinate, but they disagree on which equilibrium is better.' });
+        } else {
+          labels.push('Coordination game');
+          steps.push({ text: 'Coordination game: two pure equilibria where both players do best by matching, and they agree on which is better (or are indifferent).' });
+        }
+      }
+    }
+  }
+  if (k) {
+    labels.push(k.isZero() ? 'Zero-sum' : 'Constant-sum');
+    steps.push({ text: k.isZero() ? 'Zero-sum: one player\u2019s gain is exactly the other\u2019s loss in every cell.' : `Constant-sum: the payoffs add up to ${k} in every cell, so it is strategically a zero-sum game.` });
+  }
+  if (!labels.length) steps.push({ text: 'This game does not match any of the classic shapes the Lab knows.' });
+  return { result: labels, steps };
 }

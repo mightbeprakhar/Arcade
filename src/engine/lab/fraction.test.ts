@@ -79,6 +79,7 @@ describe('Fraction: arithmetic', () => {
     expect(s(Fraction.sum([]))).toBe('0');
     expect(s(Fraction.max(frac(1, 3), frac(1, 2), frac(-4)))).toBe('1/2');
     expect(s(Fraction.min(frac(1, 3), frac(1, 2), frac(-4)))).toBe('-4');
+    expect(() => Fraction.max()).toThrow(RangeError);
   });
 });
 
