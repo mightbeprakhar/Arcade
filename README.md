@@ -28,10 +28,24 @@ The arcade also has a **Game Lab** at [`/lab`](https://arcade-gt.vercel.app/lab)
 
 How to use it and how the algorithms work: [docs/06-game-lab.md](docs/06-game-lab.md).
 
+## Learning AI opponents
+
+Every game's Play stage has an **OPPONENT** toggle: **TEXTBOOK** (the default, which plays the equilibrium and never adapts) or **LEARNER**, which watches the class and adapts every round.
+
+- **Chicken:** the other driver learns how often you go straight (weighted fictitious play).
+- **Advertising:** Bean There works out which strategy you are playing, by Bayes' rule, and plans ahead.
+- **Ultimatum:** a regular proposer learns your minimum acceptable offer.
+- **Waiting Game:** your roommate learns how fast you give in.
+- **Startup:** a founder learns whether you really fight a price war.
+
+An **INSIDE ITS HEAD** panel shows what it believes, why it made its last move, and how its belief changed. The Debrief adds a **What the Learner did** card, and Humans vs Nash tags those results **vs the Learner**. Textbook mode plays exactly as before; a regression snapshot test checks this.
+
+How each Learner works and what it teaches: [docs/07-learning-ai.md](docs/07-learning-ai.md).
+
 ## How it's built
 
 - **Vite + React + TypeScript**, Tailwind CSS, Framer Motion, Recharts, KaTeX, React Router.
-- All game maths lives in `src/engine/` as plain TypeScript, with Vitest tests for every equilibrium value. The Game Lab's solver (`src/engine/lab/`) uses exact fractions and is checked against the arcade's own engines and a 500-game fuzz test. The UI reads every number from the engine; nothing is hard-coded on screen.
+- All game maths lives in `src/engine/` as plain TypeScript, with Vitest tests for every equilibrium value. The Learners (`src/engine/learn/`) are pure functions driven by seeded random streams, so every series can be replayed. The Game Lab's solver (`src/engine/lab/`) uses exact fractions and is checked against the arcade's own engines and a 500-game fuzz test. The UI reads every number from the engine; nothing is hard-coded on screen.
 - Works offline once loaded: fonts are bundled and there are no runtime API calls.
 - Deployed on Vercel; `vercel.json` rewrites all routes to `index.html` so deep links work.
 
