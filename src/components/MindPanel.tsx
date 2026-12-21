@@ -28,6 +28,8 @@ const BRAIN = {
 };
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
+/** Bar values: a small but real chance reads "<1%", not "0%". */
+const barPct = (v: number) => (v > 0 && v < 0.005 ? '<1%' : v < 1 && v > 0.995 ? '>99%' : pct(v));
 
 /**
  * INSIDE ITS HEAD: what the Learner currently believes about the class, why it made its last
@@ -90,7 +92,7 @@ export function MindPanel({
           <li key={b.label}>
             <div className="flex items-baseline justify-between gap-2 text-lg">
               <span className="min-w-0 truncate text-ink-2">{b.label}</span>
-              <span className="font-mono text-2xl leading-none text-ink">{pct(b.value)}</span>
+              <span className="font-mono text-2xl leading-none text-ink">{barPct(b.value)}</span>
             </div>
             <div className="h-4 border-2 border-black bg-panel2" role="presentation">
               <motion.div className="h-full bg-gold" initial={false} animate={{ width: `${Math.max(0, Math.min(1, b.value)) * 100}%` }} transition={t} />

@@ -6,6 +6,7 @@ import { SERIES, axis, grid, legend, tooltip } from '../../components/chartTheme
 import { expectedPayoffs } from '../../engine/bimatrix';
 import { simulateEncounters, type ChickenSolution } from '../../engine/chicken';
 import { mulberry32 } from '../../engine/random';
+import { TwoLearnersCard } from './TwoLearners';
 
 const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
 
@@ -101,6 +102,7 @@ export function ChickenSimulate({ sol, accent }: { sol: ChickenSolution; accent:
           </div>
         </div>
       </div>
+      <TwoLearnersCard />
       <div className="mt-6">
         <NextStageButton label="Debrief" />
       </div>

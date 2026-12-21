@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { BridgeScene, type ScenePhase } from './BridgeScene';
 import { VotePanel } from '../../components/VotePanel';
@@ -10,6 +10,11 @@ import { BEST_OF, STRAIGHT, aiChickenMove, commitResponse, payoff, roundWinner, 
 import { LINES, MOODS } from './Play';
 import { ranges, scaleExact, scalePoints } from '../../engine/score';
 import type { ChickenState } from './ChickenGame';
+import { MindPanel } from '../../components/MindPanel';
+import { OpponentToggle } from '../../components/OpponentToggle';
+import { newSeeds, stream, type Stream } from '../../engine/learn/common';
+import { beliefStraight, chance, chickenLearner, pAiStraight, type ChickenBelief } from '../../engine/learn/chicken';
+import { clearTrail, getLearnerSlot, saveBelief, setOpponent, useLearnerSlot, wipeBelief } from '../../state/learners';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -17,17 +22,40 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export function AiSeries({ st, sol }: { st: ChickenState; sol: ChickenSolution }) {
   const g = sol.game;
   const tally = seriesTally(st.rounds, g);
-  const [pending, setPending] = useState<{ a: Move; b: Move; committed: boolean } | null>(null);
+  const [pending, setPending] = useState<{ a: Move; b: Move; committed: boolean; why?: string } | null>(null);
   const [phase, setPhase] = useState<ScenePhase>('idle');
   const [showResult, setShowResult] = useState(false);
   const commitUsed = st.rounds.some((r) => r.committed) || !!pending?.committed;
+
+  // The Learner (only when chosen; Textbook plays exactly as before).
+  const slot = useLearnerSlot('chicken');
+  const learner = slot.opponent === 'learner';
+  const ctx = { asymmetric: st.asymmetric };
+  const belief = (slot.belief as ChickenBelief | undefined) ?? chickenLearner.prior(ctx);
+  // Its own coin flips come from a seeded stream, fresh for each series.
+  const mind = useRef<Stream>(stream(newSeeds().mind));
+  // Its move for the coming round is decided before the class votes (so Show its next move can show it),
+  // but its reason is shown to everyone only after the round.
+  const [planned, setPlanned] = useState<{ action: Move; why: string } | null>(null);
+  const [lastWhy, setLastWhy] = useState<string | null>(null);
+  useEffect(() => {
+    if (learner && !planned && !pending) setPlanned(chickenLearner.act(belief, ctx, mind.current.next));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [learner, planned, pending]);
 
   useEffect(() => {
     if (!pending) return;
     setPhase('approach');
     const t1 = setTimeout(() => setPhase('resolve'), 1550);
     const t2 = setTimeout(() => {
-      st.addRound(pending);
+      st.addRound({ a: pending.a, b: pending.b, committed: pending.committed });
+      if (pending.why !== undefined) {
+        // The round is over: it learns what the class did (a commit counts as Straight) and explains itself.
+        const cur = (getLearnerSlot('chicken').belief as ChickenBelief | undefined) ?? chickenLearner.prior(ctx);
+        const next = chickenLearner.update(cur, pending.committed ? STRAIGHT : pending.a, ctx);
+        saveBelief('chicken', next, beliefStraight(next, ctx));
+        setLastWhy(pending.why);
+      }
       setShowResult(true);
     }, 3000);
     return () => {
@@ -37,14 +65,25 @@ export function AiSeries({ st, sol }: { st: ChickenState; sol: ChickenSolution }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending]);
 
-  const drive = (a: Move, committed: boolean) => setPending({ a, b: committed ? commitResponse(g) : aiChickenMove(sol), committed });
+  const drive = (a: Move, committed: boolean) => {
+    if (!learner) return setPending({ a, b: committed ? commitResponse(g) : aiChickenMove(sol), committed });
+    if (st.rounds.length === 0) clearTrail('chicken', beliefStraight(belief, ctx));
+    const b = committed ? commitResponse(g) : (planned ?? chickenLearner.act(belief, ctx, mind.current.next)).action;
+    const why = committed
+      ? `You locked yourself into Straight where I could see it, so I ${b === STRAIGHT ? 'went straight anyway' : 'swerved'}. I noted it as one more Straight.`
+      : (planned?.why ?? '');
+    setPending({ a, b, committed, why });
+  };
   const nextRound = () => {
     setPending(null);
+    setPlanned(null);
     setShowResult(false);
     setPhase('idle');
   };
   const newSeries = () => {
     st.resetSeries();
+    mind.current = stream(newSeeds().mind);
+    setLastWhy(null);
     nextRound();
   };
 
@@ -58,7 +97,18 @@ export function AiSeries({ st, sol }: { st: ChickenState; sol: ChickenSolution }
   const roundNo = Math.min(tally.played + (showResult ? 0 : 1), BEST_OF);
   const word = phase === 'resolve' && last ? (crash ? 'CRASH!' : last.committed && last.b === 0 ? 'BLINKED!' : last.a === 0 && last.b === 0 ? 'SWERVE!' : 'WINNER!') : null;
 
-  return (
+  const toggle = (
+    <OpponentToggle
+      value={slot.opponent}
+      locked={st.rounds.length > 0 || !!pending}
+      onChange={(o) => {
+        setOpponent('chicken', o);
+        setPlanned(null);
+      }}
+    />
+  );
+
+  const series = (
     <div className="space-y-6">
       <Panel className="grid grid-cols-3 items-center gap-4 p-4 text-center">
         <div>
@@ -100,7 +150,9 @@ export function AiSeries({ st, sol }: { st: ChickenState; sol: ChickenSolution }
           />
           <div className="space-y-4">
             <Narration current={false}>
-              The AI driver plays the mixed equilibrium: it goes straight {pct(sol.mixed.colP1)} of the time, at random. It never sees your vote.
+              {learner
+                ? 'The AI driver is the Learner. It never sees your vote, but it remembers every round and adapts to what the class has been doing.'
+                : `The AI driver plays the mixed equilibrium: it goes straight ${pct(sol.mixed.colP1)} of the time, at random. It never sees your vote.`}
             </Narration>
             <Panel tone={commitUsed ? 'night' : 'gold'} className="p-4">
               <div className="font-pixel text-xs">POWER-UP · ONCE PER GAME</div>
@@ -158,6 +210,35 @@ export function AiSeries({ st, sol }: { st: ChickenState; sol: ChickenSolution }
           </div>
         </div>
       )}
+    </div>
+  );
+
+  if (!learner)
+    return (
+      <div className="space-y-6">
+        {toggle}
+        {series}
+      </div>
+    );
+  return (
+    <div className="space-y-6">
+      {toggle}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        {series}
+        <MindPanel
+          character={`The other driver (${g.colPlayer})`}
+          description={chickenLearner.describe(belief, ctx)}
+          why={lastWhy}
+          nextWhy={planned ? `It will ${planned.action === STRAIGHT ? 'go straight' : 'swerve'} (it goes straight with probability ${chance(pAiStraight(belief, ctx))}).` : null}
+          onWipe={() => {
+            wipeBelief('chicken');
+            setPlanned(null);
+          }}
+          trail={slot.trail}
+          trailLabel="its belief that you go straight"
+          showChart={tally.over}
+        />
+      </div>
     </div>
   );
 }
