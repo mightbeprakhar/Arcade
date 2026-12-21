@@ -40,6 +40,8 @@ Every game's Play stage has an **OPPONENT** toggle: **TEXTBOOK** (the default, w
 
 An **INSIDE ITS HEAD** panel shows what it believes, why it made its last move, and how its belief changed. The Debrief adds a **What the Learner did** card, and Humans vs Nash tags those results **vs the Learner**. Textbook mode plays exactly as before; a regression snapshot test checks this.
 
+An optional presenter switch, **Remember past classes** (off by default), lets the Learners start each new class from what earlier classes taught them.
+
 How each Learner works and what it teaches: [docs/07-learning-ai.md](docs/07-learning-ai.md).
 
 ## How it's built

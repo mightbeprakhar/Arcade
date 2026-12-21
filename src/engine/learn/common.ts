@@ -88,3 +88,27 @@ export function stream(seed: number, skip = 0): Stream {
 export function streams(seeds: Seeds, used: { world: number; mind: number } = { world: 0, mind: 0 }) {
   return { world: stream(seeds.world, used.world), mind: stream(seeds.mind, used.mind) };
 }
+
+/* ---------- memory across classes (optional, off by default) ---------- */
+
+/** A past class's belief joins the next prior at this fraction of the prior's own strength. */
+export const MEMORY_WEIGHT = 0.5;
+
+const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+/** Beta prior plus a remembered mean worth `MEMORY_WEIGHT` × the prior's strength (a + b). */
+export function blendBeta(prior: { a: number; b: number }, pastMean: unknown): { a: number; b: number } {
+  if (!finite(pastMean) || pastMean < 0 || pastMean > 1) return prior;
+  const w = MEMORY_WEIGHT * (prior.a + prior.b);
+  return { a: prior.a + w * pastMean, b: prior.b + w * (1 - pastMean) };
+}
+
+/** Probabilities: (prior + MEMORY_WEIGHT · past) / (1 + MEMORY_WEIGHT). A past of the wrong shape is ignored. */
+export function blendWeights(prior: number[], past: unknown): number[] {
+  if (!Array.isArray(past) || past.length !== prior.length || !past.every((p) => finite(p) && p >= 0)) return prior;
+  const q = normalize(past as number[]);
+  return prior.map((p, i) => (p + MEMORY_WEIGHT * q[i]) / (1 + MEMORY_WEIGHT));
+}
+
+/** Read a field from a belief that came back from storage, which may be any shape. */
+export const field = (b: unknown, k: string): unknown => (b && typeof b === 'object' ? (b as Record<string, unknown>)[k] : undefined);

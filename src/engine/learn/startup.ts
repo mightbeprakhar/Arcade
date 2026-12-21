@@ -1,6 +1,6 @@
 import { MARKETS, STARTUP, drawDemand, incumbentChoice, incumbentPayoff, leafPayoff, type Demand, type IncAction } from '../startup';
 import type { Rng } from '../random';
-import { betaMean, stream, type Description, type Learner } from './common';
+import { betaMean, blendBeta, field, stream, type Description, type Learner } from './common';
 
 /*
  * Startup entry, class = the incumbent: a founder who learns whether the class will fight.
@@ -93,8 +93,8 @@ export const startLearner: Learner<StartBelief, StartCtx, StartAction, StartObs>
 };
 
 /** A 5-market series against an incumbent policy; demand comes from `world`. */
-export function playMarkets(policy: (d: Demand, t: number) => IncAction, p: number, world: Rng, markets = MARKETS) {
-  let b = startLearner.prior({ p });
+export function playMarkets(policy: (d: Demand, t: number) => IncAction, p: number, world: Rng, markets = MARKETS, start: StartBelief = startLearner.prior({ p })) {
+  let b = start;
   const log: { entered: boolean; demand: Demand; action: IncAction; f: number }[] = [];
   for (let t = 0; t < markets; t++) {
     const entered = startLearner.act(b, { p }, world).action === 'Enter';
@@ -110,7 +110,14 @@ export function playMarkets(policy: (d: Demand, t: number) => IncAction, p: numb
  * Learner-mode benchmark: the textbook incumbent (accommodate; fight in Low only when the threat is
  * credible) against a fresh founder, on the same markets (the same `world` seed draws the demand).
  */
-export function textbookIncumbentVsLearner(worldSeed: number, p: number, credible: boolean, markets: number): number {
-  const run = playMarkets((d) => incumbentChoice(d, credible), p, stream(worldSeed).next, markets);
+export function textbookIncumbentVsLearner(worldSeed: number, p: number, credible: boolean, markets: number, start?: StartBelief): number {
+  const run = playMarkets((d) => incumbentChoice(d, credible), p, stream(worldSeed).next, markets, start);
   return run.log.reduce((s, m) => s + incumbentPayoff(m.entered, m.demand, m.action, credible), 0);
+}
+
+/** Memory across classes: the past class's f̂ joins the prior with half the prior's weight (one market). */
+export function rememberStart(prior: StartBelief, past: unknown): StartBelief {
+  const a = field(past, 'a');
+  const b = field(past, 'b');
+  return typeof a === 'number' && typeof b === 'number' && a > 0 && b > 0 ? blendBeta(prior, betaMean(a, b)) : prior;
 }

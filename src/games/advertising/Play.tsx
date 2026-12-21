@@ -11,7 +11,8 @@ import type { AdState } from './AdvertisingGame';
 import { useMemo, useState } from 'react';
 import { MindPanel } from '../../components/MindPanel';
 import { OpponentToggle } from '../../components/OpponentToggle';
-import { adLearner, topProbability, type AdBelief } from '../../engine/learn/advertising';
+import { adLearner, rememberAd, topProbability, type AdBelief } from '../../engine/learn/advertising';
+import { startingBelief, useMemory } from '../../state/memory';
 import { clearTrail, saveBelief, setOpponent as setRival, useLearnerSlot, wipeBelief } from '../../state/learners';
 
 const AUTOPLAY = ['tft', 'alwaysAd', 'alwaysSave'];
@@ -26,9 +27,10 @@ export function AdPlay({ st, accent }: { st: AdState; accent: string }) {
   const opp = strategyById(st.opponent);
   // The Learner: Bean There works out the class's strategy week by week (Textbook = the library rival, as before).
   const slot = useLearnerSlot('advertising');
+  useMemory('advertising'); // re-render when Remember past classes changes the starting belief
   const learner = slot.opponent === 'learner';
   // Each 20-week match starts from its prior: it is a fresh guess about which strategy the class is using.
-  const belief = (started ? (slot.belief as AdBelief | undefined) : undefined) ?? adLearner.prior({ classMoves: [], aiMoves: [] });
+  const belief = (started ? (slot.belief as AdBelief | undefined) : undefined) ?? startingBelief('advertising', adLearner.prior({ classMoves: [], aiMoves: [] }), rememberAd);
   const [lastWhy, setLastWhy] = useState<string | null>(null);
   const planned = useMemo(
     () => (learner && !done ? adLearner.act(belief, { classMoves: st.classMoves, aiMoves: st.aiMoves }, Math.random) : null),
@@ -231,6 +233,7 @@ export function AdPlay({ st, accent }: { st: AdState; accent: string }) {
         {learner ? (
           <div className="space-y-6">
             <MindPanel
+              game="advertising"
               character="Bean There (Shop B)"
               description={adLearner.describe(belief, { classMoves: st.classMoves, aiMoves: st.aiMoves })}
               why={lastWhy}

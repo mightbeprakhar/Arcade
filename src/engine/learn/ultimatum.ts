@@ -1,6 +1,6 @@
 import { OFFERS, PIE } from '../ultimatum';
 import type { Rng } from '../random';
-import { normalize, sampleFrom, stream, type Description, type Learner } from './common';
+import { blendWeights, field, normalize, sampleFrom, stream, type Description, type Learner } from './common';
 
 /*
  * Ultimatum, Responder mode: one regular proposer comes back for all 5 rounds and learns the
@@ -77,8 +77,8 @@ export const ultLearner: Learner<UltBelief, UltCtx, number, UltObs> = {
 };
 
 /** One 5-round series: the class holds a fixed minimum; returns its bank and the offers it got. */
-export function playSeries(min: number, mind: Rng, rounds = 5) {
-  let b = ultLearner.prior({});
+export function playSeries(min: number, mind: Rng, rounds = 5, start: UltBelief = ultLearner.prior({})) {
+  let b = start;
   let bank = 0;
   const offers: number[] = [];
   for (let t = 0; t < rounds; t++) {
@@ -92,6 +92,11 @@ export function playSeries(min: number, mind: Rng, rounds = 5) {
 }
 
 /** Learner-mode benchmark: the textbook responder (accept anything above ₹0) against a fresh proposer with the same `mind` seed. */
-export function textbookResponderVsLearner(mindSeed: number, rounds: number): number {
-  return playSeries(OFFERS[1], stream(mindSeed).next, rounds).bank;
+export function textbookResponderVsLearner(mindSeed: number, rounds: number, start?: UltBelief): number {
+  return playSeries(OFFERS[1], stream(mindSeed).next, rounds, start).bank;
+}
+
+/** Memory across classes: the past class's belief about the minimum joins the prior at half its weight. */
+export function rememberUlt(prior: UltBelief, past: unknown): UltBelief {
+  return { post: blendWeights(prior.post, field(past, 'post')) };
 }

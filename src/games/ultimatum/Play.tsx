@@ -12,7 +12,8 @@ import type { UltMode, UltState } from './UltimatumGame';
 import { MindPanel } from '../../components/MindPanel';
 import { OpponentToggle } from '../../components/OpponentToggle';
 import { newSeeds, stream, type Seeds, type Stream } from '../../engine/learn/common';
-import { bestGuess, ultLearner, type UltBelief } from '../../engine/learn/ultimatum';
+import { bestGuess, rememberUlt, ultLearner, type UltBelief } from '../../engine/learn/ultimatum';
+import { startingBelief, useMemory } from '../../state/memory';
 import { clearTrail, getLearnerSlot, saveBelief, setOpponent, setSeeds, useLearnerSlot, wipeBelief } from '../../state/learners';
 
 const r = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
@@ -25,10 +26,11 @@ export function UltPlay({ st }: { st: UltState }) {
   const seriesOver = st.rounds.length >= ULT_ROUNDS;
   // The Learner: in Round B only, one regular proposer comes back for all 5 rounds (Textbook = strangers, as before).
   const slot = useLearnerSlot('ultimatum');
+  useMemory('ultimatum'); // re-render when Remember past classes changes the starting belief
   const learner = slot.opponent === 'learner' && st.mode === 'responder';
   const bank = ultimatumBank(st.rounds, learner ? slot.seeds?.mind : undefined);
   // Each 5-round series starts from its prior: a new series is a new class to size up.
-  const belief = (st.rounds.length ? (slot.belief as UltBelief | undefined) : undefined) ?? ultLearner.prior({});
+  const belief = (st.rounds.length ? (slot.belief as UltBelief | undefined) : undefined) ?? startingBelief('ultimatum', ultLearner.prior({}), rememberUlt);
   const seeds = useRef<Seeds>(newSeeds());
   const mind = useRef<Stream>(stream(seeds.current.mind));
   const [planned, setPlanned] = useState<{ action: number; why: string } | null>(null);
@@ -44,7 +46,7 @@ export function UltPlay({ st }: { st: UltState }) {
       st.addRound(pending);
       if (learner && pending.mode === 'responder' && planned) {
         // The round is over: it learns only accept or reject, never the minimum itself.
-        const cur = (st.rounds.length ? (getLearnerSlot('ultimatum').belief as UltBelief | undefined) : undefined) ?? ultLearner.prior({});
+        const cur = (st.rounds.length ? (getLearnerSlot('ultimatum').belief as UltBelief | undefined) : undefined) ?? startingBelief('ultimatum', ultLearner.prior({}), rememberUlt);
         const next = ultLearner.update(cur, { offer: pending.offer, accepted: pending.accepted }, {});
         saveBelief('ultimatum', next, bestGuess(next).min);
         setLastWhy(planned.why);
@@ -188,6 +190,7 @@ export function UltPlay({ st }: { st: UltState }) {
       )}
       {learner && (
         <MindPanel
+          game="ultimatum"
           character="The regular proposer"
           description={ultLearner.describe(belief, {})}
           why={lastWhy}

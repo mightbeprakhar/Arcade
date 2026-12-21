@@ -1,6 +1,6 @@
 import { GTFT_FORGIVENESS, payoffs, ROUNDS, STRATEGIES, type History, type Move, type Strategy } from '../advertising';
 import { mulberry32, type Rng } from '../random';
-import { normalize, type Description, type Learner } from './common';
+import { blendWeights, field, normalize, type Description, type Learner } from './common';
 
 /*
  * Advertising: Bean There (Shop B) works out which strategy the class is using, then plans ahead.
@@ -192,7 +192,12 @@ export function learnerVsLibrary(seed = 2026): LibraryRow[] {
 
 
 /** Learner-mode benchmark: what Always Ad (the finite-horizon SPNE) earns in the first `weeks` weeks against a fresh Learner. */
-export function alwaysAdVsLearner(weeks: number, world: Rng = () => 0.5): number {
-  const season = playSeason(() => 'A', world);
+export function alwaysAdVsLearner(weeks: number, world: Rng = () => 0.5, start?: AdBelief): number {
+  const season = playSeason(() => 'A', world, ROUNDS, start);
   return season.weeks.slice(0, weeks).reduce((s, w) => s + payoffs(w.classMove, w.aiMove)[0], 0);
+}
+
+/** Memory across classes: the past class's posterior joins the uniform prior at half its weight. */
+export function rememberAd(prior: AdBelief, past: unknown): AdBelief {
+  return { post: blendWeights(prior.post, field(past, 'post')) };
 }

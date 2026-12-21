@@ -2,6 +2,7 @@ import type { Seeds } from '../engine/learn/common';
 import { useSyncExternalStore } from 'react';
 import { readJSON, writeJSON } from './storage';
 import type { GameId } from './results';
+import { foldPastClasses, rememberBelief } from './memory';
 
 /*
  * The Learner's memory, one slot per game, in sessionStorage for the same reason as results.ts:
@@ -24,18 +25,31 @@ export type LearnerSlot = {
   seeds?: Seeds;
 };
 
-type Store = { slots: Partial<Record<GameId, LearnerSlot>>; showNext: boolean };
+/** `session` identifies this class, so memory across classes can tell one class from the next. */
+type Store = { slots: Partial<Record<GameId, LearnerSlot>>; showNext: boolean; session?: string };
 
 const KEY = 'gt-arcade-learners-v1';
 const EMPTY: Store = { slots: {}, showNext: false };
 const DEFAULT_SLOT: LearnerSlot = { opponent: 'textbook' };
 
+const newSession = () => `${Date.now().toString(36)}-${Math.floor(Math.random() * 2 ** 32).toString(36)}`;
+
 function load(): Store {
   if (typeof window === 'undefined') return EMPTY;
   const s = readJSON<Store>(KEY, EMPTY, 'session');
   // Anything unexpected in storage: start clean rather than crash.
-  if (!s || typeof s !== 'object' || typeof s.slots !== 'object' || s.slots === null) return EMPTY;
-  return { slots: s.slots, showNext: s.showNext === true };
+  if (!s || typeof s !== 'object' || typeof s.slots !== 'object' || s.slots === null) return startSession(EMPTY);
+  if (typeof s.session !== 'string') return startSession({ slots: s.slots, showNext: s.showNext === true });
+  return { slots: s.slots, showNext: s.showNext === true, session: s.session };
+}
+
+/** A new class: give it an id, and let earlier classes become the Learners' memory (if that is on). */
+function startSession(s: Store): Store {
+  const session = newSession();
+  foldPastClasses(session);
+  const next = { ...s, session };
+  writeJSON(KEY, next, 'session');
+  return next;
 }
 
 let state: Store = load();
@@ -58,6 +72,7 @@ export function setOpponent(id: GameId, opponent: Opponent) {
 export function saveBelief(id: GameId, belief: unknown, trailValue?: number) {
   const s = slotOf(id);
   patch(id, { belief, played: true, trail: trailValue === undefined ? s.trail : [...(s.trail ?? []), trailValue] });
+  if (state.session) rememberBelief(id, belief, state.session);
 }
 
 /** Start a fresh How it learned chart (a new series) without forgetting the belief. */
@@ -82,7 +97,7 @@ export function setShowNext(on: boolean) {
 
 /** Clear every slot (used by NEW SESSION on the hub). */
 export function clearAllLearners() {
-  set(EMPTY);
+  set(startSession(EMPTY));
 }
 
 function subscribe(l: () => void) {

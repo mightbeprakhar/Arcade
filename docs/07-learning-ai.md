@@ -92,6 +92,20 @@ Every number below lives in an exported `LEARN` object in that game's file under
 
 The Ultimatum and Startup score panels show the same benchmark, labelled **NASH VS SAME PROPOSER** and **NASH VS SAME FOUNDER**.
 
+## Optional: remembering past classes
+
+This is **off by default**, so a demo or viva always meets the same, predictable Learner.
+
+- In Presenter Mode the Inside its head panel has a **Remember past classes (presenter only)** checkbox. It is one switch for all five games, and it stays set on this computer.
+- While it is on, each game keeps its latest belief in `localStorage` (`gt-arcade-learner-memory-v1`). When the next class starts (a new tab, or **NEW SESSION** on the arcade floor), that belief becomes the game's memory. A refresh is the same class and is not counted again.
+- Every series then starts from the prior **blended with the memory at half the prior's strength**:
+  - Beta beliefs (Waiting Game, Startup): the remembered mean is added as `0.5 × (a + b)` extra observations;
+  - probability lists (Advertising, Ultimatum): `(prior + 0.5 × past) / 1.5`;
+  - Chicken: the remembered belief counts as `0.5 × w0 = 5` rounds of play, which fade like any old round.
+- Example: a founder whose last class fought it twice ended at `f̂ = 0.625`. The next class's founder starts at `f̂ = 0.375`, not 0.25, but entering is still worth 1.6, so it still enters.
+- The panel says **Has played N past classes**. **FORGET ALL CLASSES** clears the memory. Turning the switch off stops using the memory without deleting it.
+- The Nash benchmark in Learner mode starts from the same remembered belief, so the comparison stays fair.
+
 ## How it works inside
 
 - **One shape for every Learner.** Each learner is a set of pure functions over a plain-JSON belief (`Learner<Belief, Ctx, Action, Obs>` in `src/engine/learn/common.ts`):
@@ -106,5 +120,5 @@ The Ultimatum and Startup score panels show the same benchmark, labelled **NASH 
   - `mind`: the Learner's own coin flips.
 
   Both seeds are kept with the series, which is how the Nash benchmark replays exactly the same markets.
-- **Memory.** Beliefs, opponent choices, seeds and the How it learned trail live in `src/state/learners.ts`, in `sessionStorage` under `gt-arcade-learners-v1`. A refresh keeps them, and a new tab is a new class. Every read and write is wrapped in try/catch, so the app works without storage.
+- **Memory.** Memory across classes lives in `src/state/memory.ts`. Beliefs, opponent choices, seeds and the How it learned trail live in `src/state/learners.ts`, in `sessionStorage` under `gt-arcade-learners-v1`. A refresh keeps them, and a new tab is a new class. Every read and write is wrapped in try/catch, so the app works without storage.
 - **Tests.** Every number in this document is a Vitest test in `src/engine/learn/*.test.ts`. A regression snapshot (`src/state/textbook.snapshot.test.ts`) plays a seeded Textbook series in every game and checks the moves, payoffs and recorded results. It was recorded from the code as it was before the Learners existed, and it still matches.

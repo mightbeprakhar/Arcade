@@ -5,9 +5,10 @@ import { founderEnters, founderPayoff, incumbentPayoff, nashIncumbentPayoff, typ
 import { ATTRITION, attritionPayoffs, solveSymmetric } from '../engine/attrition';
 import { GUESS_BONUS, ranges, scalePoints } from '../engine/score';
 import { recordResult } from './results';
-import { alwaysAdVsLearner } from '../engine/learn/advertising';
-import { textbookResponderVsLearner } from '../engine/learn/ultimatum';
-import { textbookIncumbentVsLearner } from '../engine/learn/startup';
+import { adLearner, alwaysAdVsLearner, rememberAd } from '../engine/learn/advertising';
+import { rememberUlt, textbookResponderVsLearner, ultLearner } from '../engine/learn/ultimatum';
+import { rememberStart, startLearner, textbookIncumbentVsLearner } from '../engine/learn/startup';
+import { startingBelief } from './memory';
 
 /** The closing-screen tag for a series played against the Learner. */
 export const VS_LEARNER = 'vs the Learner';
@@ -67,7 +68,7 @@ export function recordAdvertising(classMoves: AdMove[], aiMoves: AdMove[], oppon
     classChoice: `Ad ${ads}/${weeks} weeks vs ${weeks >= ROUNDS ? rivalName : 'the rival'}${guessCorrect === undefined ? '' : guessCorrect ? ' · guessed the rival' : ' · guess missed'}`,
     classPayoff: total,
     nashPrediction: learner ? 'Ad every week (SPNE), against a fresh Learner' : 'Ad every week (SPNE)',
-    nashPayoff: learner ? alwaysAdVsLearner(weeks) : finiteHorizonSPNE(weeks).length * PD.P,
+    nashPayoff: learner ? alwaysAdVsLearner(weeks, undefined, startingBelief('advertising', adLearner.prior({ classMoves: [], aiMoves: [] }), rememberAd)) : finiteHorizonSPNE(weeks).length * PD.P,
     unit: '₹k',
     basePoints: scalePoints(total, ranges.advertising(), weeks),
     bonus: guessCorrect ? GUESS_BONUS : 0,
@@ -98,7 +99,7 @@ export function ultimatumBank(rounds: UltRound[], learnerSeed?: number) {
       nash += nashResponderPayoff(rd.offer);
     }
   });
-  if (learnerSeed !== undefined && rounds.length && rounds[0].mode === 'responder') nash = textbookResponderVsLearner(learnerSeed, rounds.length);
+  if (learnerSeed !== undefined && rounds.length && rounds[0].mode === 'responder') nash = textbookResponderVsLearner(learnerSeed, rounds.length, startingBelief('ultimatum', ultLearner.prior({}), rememberUlt));
   return { bank, nash, accepted: rounds.filter((r) => r.accepted).length };
 }
 
@@ -143,7 +144,7 @@ export function startupScore(role: StartupRole, markets: Market[], p: number, cr
       nash += nashIncumbentPayoff(m.entered, m.demand, credible);
     }
   });
-  if (learnerWorldSeed !== undefined && role === 'incumbent' && markets.length) nash = textbookIncumbentVsLearner(learnerWorldSeed, p, credible, markets.length);
+  if (learnerWorldSeed !== undefined && role === 'incumbent' && markets.length) nash = textbookIncumbentVsLearner(learnerWorldSeed, p, credible, markets.length, startingBelief('startup', startLearner.prior({ p }), rememberStart));
   return { score, nash };
 }
 

@@ -1,6 +1,6 @@
 import { ATTRITION, concedeProbInMinute } from '../attrition';
 import type { Rng } from '../random';
-import { betaMean, type Description, type Learner } from './common';
+import { betaMean, blendBeta, field, type Description, type Learner } from './common';
 
 /*
  * Waiting Game: a roommate who learns how soft the class is.
@@ -126,4 +126,11 @@ export function playStandoff(belief: AttBelief, classQuitsAt: number, mind: Rng,
     if (move === 'concede') return { belief: b, minute: t + 1, classConceded: false };
   }
   return { belief: b, minute: maxMinutes, classConceded: false };
+}
+
+/** Memory across classes: the past class's ĥ joins the prior with half the prior's weight (5 minutes). */
+export function rememberAtt(prior: AttBelief, past: unknown): AttBelief {
+  const a = field(past, 'a');
+  const b = field(past, 'b');
+  return typeof a === 'number' && typeof b === 'number' && a > 0 && b > 0 ? blendBeta(prior, betaMean(a, b)) : prior;
 }

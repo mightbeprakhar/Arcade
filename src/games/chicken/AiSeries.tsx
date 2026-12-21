@@ -13,7 +13,8 @@ import type { ChickenState } from './ChickenGame';
 import { MindPanel } from '../../components/MindPanel';
 import { OpponentToggle } from '../../components/OpponentToggle';
 import { newSeeds, stream, type Stream } from '../../engine/learn/common';
-import { beliefStraight, chance, chickenLearner, pAiStraight, type ChickenBelief } from '../../engine/learn/chicken';
+import { beliefStraight, chance, chickenLearner, pAiStraight, rememberChicken, type ChickenBelief } from '../../engine/learn/chicken';
+import { startingBelief, useMemory } from '../../state/memory';
 import { clearTrail, getLearnerSlot, saveBelief, setOpponent, useLearnerSlot, wipeBelief } from '../../state/learners';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -29,9 +30,10 @@ export function AiSeries({ st, sol }: { st: ChickenState; sol: ChickenSolution }
 
   // The Learner (only when chosen; Textbook plays exactly as before).
   const slot = useLearnerSlot('chicken');
+  useMemory('chicken'); // re-render when Remember past classes changes the starting belief
   const learner = slot.opponent === 'learner';
   const ctx = { asymmetric: st.asymmetric };
-  const belief = (slot.belief as ChickenBelief | undefined) ?? chickenLearner.prior(ctx);
+  const belief = (slot.belief as ChickenBelief | undefined) ?? startingBelief('chicken', chickenLearner.prior(ctx), (p, past) => rememberChicken(p, past, ctx));
   // Its own coin flips come from a seeded stream, fresh for each series.
   const mind = useRef<Stream>(stream(newSeeds().mind));
   // Its move for the coming round is decided before the class votes (so Show its next move can show it),
@@ -51,7 +53,7 @@ export function AiSeries({ st, sol }: { st: ChickenState; sol: ChickenSolution }
       st.addRound({ a: pending.a, b: pending.b, committed: pending.committed });
       if (pending.why !== undefined) {
         // The round is over: it learns what the class did (a commit counts as Straight) and explains itself.
-        const cur = (getLearnerSlot('chicken').belief as ChickenBelief | undefined) ?? chickenLearner.prior(ctx);
+        const cur = (getLearnerSlot('chicken').belief as ChickenBelief | undefined) ?? startingBelief('chicken', chickenLearner.prior(ctx), (p, past) => rememberChicken(p, past, ctx));
         const next = chickenLearner.update(cur, pending.committed ? STRAIGHT : pending.a, ctx);
         saveBelief('chicken', next, beliefStraight(next, ctx));
         setLastWhy(pending.why);
@@ -226,6 +228,7 @@ export function AiSeries({ st, sol }: { st: ChickenState; sol: ChickenSolution }
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         {series}
         <MindPanel
+          game="chicken"
           character={`The other driver (${g.colPlayer})`}
           description={chickenLearner.describe(belief, ctx)}
           why={lastWhy}

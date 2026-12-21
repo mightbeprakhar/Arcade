@@ -11,7 +11,8 @@ import { startupScore } from '../../state/record';
 import { MindPanel } from '../../components/MindPanel';
 import { OpponentToggle } from '../../components/OpponentToggle';
 import { newSeeds, streams, type Seeds, type Stream } from '../../engine/learn/common';
-import { fightEstimate, startLearner, type StartAction, type StartBelief } from '../../engine/learn/startup';
+import { fightEstimate, rememberStart, startLearner, type StartAction, type StartBelief } from '../../engine/learn/startup';
+import { startingBelief, useMemory } from '../../state/memory';
 import { clearTrail, getLearnerSlot, saveBelief, setOpponent, setSeeds, useLearnerSlot, wipeBelief } from '../../state/learners';
 import type { Market, StartupRole, StartupState } from './StartupGame';
 
@@ -41,11 +42,12 @@ export function StartupPlay({ st }: { st: StartupState }) {
 
   // The Learner: when the class is the incumbent, a founder who learns whether the class fights.
   const slot = useLearnerSlot('startup');
+  useMemory('startup'); // re-render when Remember past classes changes the starting belief
   const learner = slot.opponent === 'learner' && st.role === 'incumbent';
   const ctx = { p: st.p };
   const seedNow = learner ? slot.seeds?.world : undefined;
   const score = startupScore(st.role, st.markets, st.p, st.credible, seedNow);
-  const belief = (st.markets.length ? (slot.belief as StartBelief | undefined) : undefined) ?? startLearner.prior(ctx);
+  const belief = (st.markets.length ? (slot.belief as StartBelief | undefined) : undefined) ?? startingBelief('startup', startLearner.prior(ctx), rememberStart);
   const seeds = useRef<Seeds>(newSeeds());
   const rng = useRef<{ world: Stream; mind: Stream }>(streams(seeds.current));
   const [planned, setPlanned] = useState<{ action: StartAction; why: string } | null>(null);
@@ -58,7 +60,7 @@ export function StartupPlay({ st }: { st: StartupState }) {
   const finish = (action: IncAction) => {
     st.addMarket({ entered, demand, action });
     if (learner) {
-      const cur = (st.markets.length ? (getLearnerSlot('startup').belief as StartBelief | undefined) : undefined) ?? startLearner.prior(ctx);
+      const cur = (st.markets.length ? (getLearnerSlot('startup').belief as StartBelief | undefined) : undefined) ?? startingBelief('startup', startLearner.prior(ctx), rememberStart);
       const next = startLearner.update(cur, entered ? { entered: true, action } : { entered: false }, ctx);
       saveBelief('startup', next, fightEstimate(next));
       if (planned) setLastWhy(planned.why);
@@ -203,6 +205,7 @@ export function StartupPlay({ st }: { st: StartupState }) {
 
       {learner && (
         <MindPanel
+          game="startup"
           character="The founder"
           description={startLearner.describe(belief, ctx)}
           why={lastWhy}

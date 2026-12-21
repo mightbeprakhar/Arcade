@@ -3,6 +3,8 @@ import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianG
 import type { Description } from '../engine/learn/common';
 import { setShowNext, useShowNext } from '../state/learners';
 import { usePresenter } from '../state/presenter';
+import { forgetAllClasses, setRemember, useMemory } from '../state/memory';
+import type { GameId } from '../state/results';
 import { axis, grid, SERIES, tooltip } from './chartTheme';
 import { T } from './motion';
 import { Sprite } from './pixel/Sprite';
@@ -51,6 +53,7 @@ export function MindPanel({
   trailDomain = [0, 1],
   trailUnit = 'round',
   showChart = false,
+  game,
 }: {
   /** e.g. "The other driver" */
   character: string;
@@ -69,10 +72,13 @@ export function MindPanel({
   trailUnit?: string;
   /** Show How it learned (after a series ends). */
   showChart?: boolean;
+  /** The game, for the optional memory across classes. */
+  game?: GameId;
 }) {
   const reduce = useReducedMotion();
   const { presenter } = usePresenter();
   const showNext = useShowNext();
+  const mem = useMemory(game ?? 'chicken');
   const t = reduce ? { duration: 0 } : T;
   const data = (trail ?? []).map((v, i) => ({ round: i, v }));
 
@@ -85,6 +91,13 @@ export function MindPanel({
           <p className="text-lg text-ink-2">{character}</p>
         </div>
       </header>
+
+      {game && mem.on && (
+        <p className="border-2 border-teal p-2 text-lg text-teal">
+          Has played {mem.classes} past class{mem.classes === 1 ? '' : 'es'}
+          {mem.classes ? `: it starts from what ${mem.classes === 1 ? 'that class' : 'they'} taught it.` : ' so far. From the next class on, it starts from what this one teaches it.'}
+        </p>
+      )}
 
       <p className="text-xl leading-snug text-ink" aria-live="polite">
         {description.headline}
@@ -117,6 +130,24 @@ export function MindPanel({
             Show its next move (presenter only)
           </label>
           {showNext && nextWhy && <p className="border-2 border-gold p-2 text-lg leading-snug text-gold">Next: {nextWhy}</p>}
+          {game && (
+            <>
+              <label className="flex cursor-pointer items-center gap-3 text-lg text-ink-2">
+                <input type="checkbox" className="h-5 w-5 accent-gold" checked={mem.on} onChange={(e) => setRemember(e.target.checked)} />
+                Remember past classes (presenter only)
+              </label>
+              {mem.on && (
+                <button
+                  className="btn-text text-red"
+                  onClick={() => {
+                    if (window.confirm('Forget all classes? Every Learner forgets what past classes taught it.')) forgetAllClasses();
+                  }}
+                >
+                  FORGET ALL CLASSES
+                </button>
+              )}
+            </>
+          )}
         </div>
       )}
 

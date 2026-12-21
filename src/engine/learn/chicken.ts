@@ -1,7 +1,7 @@
 import type { Bimatrix } from '../bimatrix';
 import { chickenGame, solveChicken, STRAIGHT, SWERVE, type Move } from '../chicken';
 import type { Rng } from '../random';
-import { logistic, type Description, type Learner } from './common';
+import { field, logistic, MEMORY_WEIGHT, type Description, type Learner } from './common';
 
 /*
  * Chicken: the other driver learns by weighted fictitious play and chooses with a logit rule.
@@ -145,4 +145,17 @@ export function twoLearners(rounds: number, priorA: Counts, priorB: Counts, asym
   }
   const last = series[series.length - 1];
   return { series, freqA: last.freqA, freqB: last.freqB, crashRate: last.crashRate, bothSwerveRate: last.bothSwerveRate, msneCrash: solveChicken(asymmetric).crashProb };
+}
+
+/**
+ * Memory across classes: a past class's belief counts as MEMORY_WEIGHT × w0 rounds of play
+ * before this class starts. Those rounds fade like any old round (γ per round).
+ */
+export function rememberChicken(prior: ChickenBelief, past: unknown, ctx: ChickenCtx): ChickenBelief {
+  const num = field(past, 'num');
+  const den = field(past, 'den');
+  if (typeof num !== 'number' || typeof den !== 'number' || !Number.isFinite(num) || !Number.isFinite(den) || den < 0 || num < 0) return prior;
+  const bPast = beliefStraight({ num, den, seen: 0 }, ctx);
+  const w = MEMORY_WEIGHT * LEARN.w0;
+  return { num: prior.num + w * bPast, den: prior.den + w, seen: prior.seen };
 }

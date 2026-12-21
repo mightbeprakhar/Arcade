@@ -7,7 +7,8 @@ import { ATTRITION, attritionPayoffs, concedeProbInMinute, cumulativeCost, hazar
 import { MindPanel } from '../../components/MindPanel';
 import { OpponentToggle } from '../../components/OpponentToggle';
 import { newSeeds, stream, type Stream } from '../../engine/learn/common';
-import { attCtx, attLearner, estimate, type AttAction, type AttBelief } from '../../engine/learn/attrition';
+import { attCtx, attLearner, estimate, rememberAtt, type AttAction, type AttBelief } from '../../engine/learn/attrition';
+import { startingBelief, useMemory } from '../../state/memory';
 import { clearTrail, getLearnerSlot, saveBelief, setOpponent, useLearnerSlot, wipeBelief } from '../../state/learners';
 import { Room } from './Room';
 import type { AttState } from './AttritionGame';
@@ -23,9 +24,10 @@ export function AttPlay({ st }: { st: AttState }) {
 
   // The Learner: a roommate who watches every minute and remembers across standoffs (Textbook = as before).
   const slot = useLearnerSlot('attrition');
+  useMemory('attrition'); // re-render when Remember past classes changes the starting belief
   const learner = slot.opponent === 'learner';
   const ctx = attCtx(minute, g, c, V);
-  const belief = (slot.belief as AttBelief | undefined) ?? attLearner.prior(attCtx(0, g, c, V));
+  const belief = (slot.belief as AttBelief | undefined) ?? startingBelief('attrition', attLearner.prior(attCtx(0, g, c, V)), rememberAtt);
   const mind = useRef<Stream>(stream(newSeeds().mind));
   const [planned, setPlanned] = useState<{ key: string; action: AttAction; why: string } | null>(null);
   const [lastWhy, setLastWhy] = useState<string | null>(null);
@@ -38,7 +40,7 @@ export function AttPlay({ st }: { st: AttState }) {
 
   const decideLearner = (id: string) => {
     const plan = planned?.key === planKey ? planned : { key: planKey, ...attLearner.act(belief, ctx, mind.current.next) };
-    const cur = (getLearnerSlot('attrition').belief as AttBelief | undefined) ?? attLearner.prior(attCtx(0, g, c, V));
+    const cur = (getLearnerSlot('attrition').belief as AttBelief | undefined) ?? startingBelief('attrition', attLearner.prior(attCtx(0, g, c, V)), rememberAtt);
     if (!getLearnerSlot('attrition').trail?.length) clearTrail('attrition', estimate(cur));
     const classConceded = id === 'concede';
     const next = attLearner.update(cur, { classConceded }, ctx);
@@ -163,6 +165,7 @@ export function AttPlay({ st }: { st: AttState }) {
       )}
       {learner && (
         <MindPanel
+          game="attrition"
           character="Your roommate"
           description={attLearner.describe(belief, done ? attCtx(0, g, c, V) : ctx)}
           why={lastWhy}
